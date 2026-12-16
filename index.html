@@ -194,8 +194,12 @@ const ALL_MODS = Object.keys(MODS);
 const SYSTEMS = ['ძრავი','გადაცემათა კოლოფი','ჰიდრავლიკა','ელექტროსისტემა','სამუხრუჭე სისტემა','საჭე / საკიდარი','ბორბლები / ტრაკები','გაგრილება','საწვავის სისტემა','კაბინა / კარკასი','ფილტრები / ზეთი','სხვა'];
 const CAUSES = ['ბუნებრივი ცვეთა','ექსპლუატაციის დარღვევა','ავარია / დაზიანება','დაგვიანებული მომსახურება','ქარხნული დეფექტი','დაბალი ხარისხის ნაწილი','სხვა'];
 const WTYPES = { repair: 'შეკეთება', replace: 'ნაწილის გამოცვლა', inspect: 'დათვალიერება / შემოწმება', service: 'ტექმომსახურება' };
-const LSTAT = { open: 'მიმდინარე', done: 'დასრულებული' };
-const isDone = l => l.status !== 'open';
+const LSTAT = { sched: 'დაგეგმილი', open: 'მიმდინარე', done: 'დასრულებული' };
+const LCLS = { sched: 'c-p', open: 'c-warn', done: 'c-ok' };
+// სტატუსის გარეშე (ძველი) ჩანაწერი: მომავალი თარიღით — დაგეგმილი, დანარჩენი — დასრულებული
+const stateOf = l => l.status || ((l.date || '') > '2026-12-16' ? 'sched' : 'done');
+const isDone = l => stateOf(l) === 'done';
+const LTAB = { sched: 'sched', log: 'open', done: 'done' };
 const KINDS = { planned: 'გეგმიური', unplanned: 'არაგეგმიური' };
 const STATUSES = { active: 'მუშა', repair: 'რემონტში', idle: 'გაჩერებული', retired: 'ჩამოწერილი' };
 const CATS = ['ექსკავატორი','ბულდოზერი','ავტოამწე','თვითმცლელი','ნაგვისმზიდი','სატვირთო','მსუბუქი','ტრაქტორი','სპეცტექნიკა','სხვა'];
@@ -240,7 +244,7 @@ const S = {
   team: [], invites: [], audit: [],
   adm: { companies: [], profiles: [], invites: [], audit: [], tab: 'companies' },
   f: { fleet: { q: '', cat: '', st: '', age: '', plan: '' }, plans: { q: '', eq: '', st: '' },
-       log: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, stats: { eq: '', from: '', to: '' }, done: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' } },
+       log: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, stats: { eq: '', from: '', to: '' }, sched: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, done: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' } },
   authMode: 'in'
 };
 const sb = (window.supabase && CFG.URL.indexOf('YOUR-PROJECT') < 0)
@@ -263,7 +267,7 @@ function tabsFor() {
   const t = [];
   if (canAny(['equipment.view'])) t.push(['fleet', 'ტექნიკა']);
   if (can('plans.view')) t.push(['plans', 'გეგმიური შემოწმებები']);
-  if (can('log.view')) t.push(['log', 'მიმდინარე სამუშაოები'], ['done', 'დასრულებული სამუშაოები']);
+  if (can('log.view')) t.push(['sched', 'დაგეგმილი სამუშაოები'], ['log', 'მიმდინარე სამუშაოები'], ['done', 'დასრულებული სამუშაოები']);
   if (can('stats.view')) t.push(['stats', 'სტატისტიკა']);
   if (can('trash.restore')) t.push(['trash', 'წაშლილები']);
   if (isOwner()) t.push(['team', 'თანამშრომლები']);
@@ -538,7 +542,7 @@ VIEWS.fleet = {
     const heads = [['კოდი'], ['დასახელება'], ['კატეგორია'], ['ნომერი'], ['წელი', 'n'], ['ასაკი', 'n'], ['ჩვენება', 'n'], ['სტატუსი'], ['შემდეგი შემოწმება'], ['ჩანაწერები', 'n']];
     if (true) heads.push(['მოქმედება', 'noex']);
     const body = rows.map(e => {
-      const w = worstPlan(e); const cnt = S.log.filter(l => l.eq === e.id).length;
+      const w = worstPlan(e); const cnt = S.log.filter(l => l.eq === e.id && stateOf(l) !== 'sched').length;
       const stc = { active: 'c-ok', repair: 'c-bad', idle: 'c-warn', retired: 'c-n' }[e.status] || 'c-n';
       return '<tr>' + td('<b>' + esc(e.code) + '</b>') + td(esc(e.name)) + td(esc(e.category || '—')) + td(esc(e.plate || '—')) + td(esc(e.year || '—'), 'n') + td(esc(ageTxt(e)), 'n', ageOf(e))
         + td(esc(fmtN(curReading(e)) + ' ' + unitOf(e)), 'n', curReading(e)) + td(chip(STATUSES[e.status] || '—', stc))
@@ -614,7 +618,7 @@ function eqView(id) {
   if (can('log.view')) {
     const logs = S.log.filter(l => l.eq === id).slice(0, 12);
     body += tbl('ბოლო ჩანაწერები (' + S.log.filter(l => l.eq === id).length + ')', [['თარიღი'], ['მდგომარეობა'], ['სახეობა'], ['სამუშაო'], ['ნაწილები'], ['მიზეზი'], ['ხარჯი', 'n']],
-      logs.map(l => '<tr>' + td(fmtD(l.date)) + td(chip(isDone(l) ? LSTAT.done : LSTAT.open, isDone(l) ? 'c-ok' : 'c-warn')) + td(chip(KINDS[l.kind] || '—', l.kind === 'unplanned' ? 'c-bad' : 'c-p')) + td(esc(l.work)) + td(esc(partsTxt(l) || '—')) + td(esc(l.cause || '—')) + td(esc(money(logCost(l))), 'n') + '</tr>'), 'ჩანაწერები არ არის');
+      logs.map(l => '<tr>' + td(fmtD(l.date)) + td(chip(LSTAT[stateOf(l)], LCLS[stateOf(l)])) + td(chip(KINDS[l.kind] || '—', l.kind === 'unplanned' ? 'c-bad' : 'c-p')) + td(esc(l.work)) + td(esc(partsTxt(l) || '—')) + td(esc(l.cause || '—')) + td(esc(money(logCost(l))), 'n') + '</tr>'), 'ჩანაწერები არ არის');
   }
   modal(e.code + ' · ' + e.name, body, (can('log.create') ? '<button class="btn primary" data-act="logNewFor" data-id="' + esc(id) + '" type="button">+ ჩანაწერი</button>' : '') + '<button class="btn" data-act="mclose" type="button">დახურვა</button>');
 }
@@ -655,7 +659,7 @@ VIEWS.plans = {
 function logRowsData(k) {
   const f = S.f[k], q = f.q.toLowerCase();
   return S.log.filter(l => {
-    if (isDone(l) !== (k === 'done')) return false;
+    if (stateOf(l) !== LTAB[k]) return false;
     if (f.eq && l.eq !== f.eq) return false; if (f.kind && l.kind !== f.kind) return false; if (f.wt && l.wt !== f.wt) return false;
     if (f.sys && l.system !== f.sys) return false; if (f.cause && l.cause !== f.cause) return false;
     if (f.from && l.date < f.from) return false; if (f.to && l.date > f.to) return false;
@@ -665,8 +669,8 @@ function logRowsData(k) {
 }
 const logView = k => ({
   html() {
-    const f = S.f[k], title = k === 'done' ? 'დასრულებული სამუშაოები' : 'მიმდინარე სამუშაოები';
-    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>' + title + '</h2><div class="row">' + exportBar() + (k === 'log' && can('log.create') ? '<button class="btn primary small" data-act="logNew" type="button">+ ჩანაწერის დამატება</button>' : '') + '</div></div>'
+    const f = S.f[k], title = LSTAT[LTAB[k]] + ' სამუშაოები';
+    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>' + title + '</h2><div class="row">' + exportBar() + (k !== 'done' && can('log.create') ? '<button class="btn primary small" data-act="logNew" data-st="' + LTAB[k] + '" type="button">+ ჩანაწერის დამატება</button>' : '') + '</div></div>'
       + '<div class="grid">' + fld('ძიება', fIn(k, 'q', 'სამუშაო, ნაწილი, შემსრულებელი')) + fld('ტექნიკა', fSel(k, 'eq', eqOptions(f.eq, true)))
       + fld('სახეობა', fSel(k, 'kind', opt('', 'ყველა', f.kind) + Object.keys(KINDS).map(k => opt(k, KINDS[k], f.kind)).join('')))
       + fld('სამუშაოს ტიპი', fSel(k, 'wt', opt('', 'ყველა', f.wt) + Object.keys(WTYPES).map(k => opt(k, WTYPES[k], f.wt)).join('')))
@@ -681,13 +685,13 @@ const logView = k => ({
     const body = rows.map(l => { const c = logCost(l); tc += c; td_ += num(l.downtime);
       return '<tr>' + td(esc(fmtD(l.date)), '', l.date) + td(esc(eqLabel(l.eq))) + td(chip(KINDS[l.kind] || '—', l.kind === 'unplanned' ? 'c-bad' : 'c-p')) + td(esc(WTYPES[l.wt] || '—')) + td(esc(l.system || '—')) + td(esc(l.work))
         + td(esc(partsTxt(l) || '—')) + td(esc(l.cause || '—') + (l.causeNote ? '<br><span class="note">' + esc(l.causeNote) + '</span>' : '')) + td(esc(l.reading !== '' && l.reading != null ? fmtN(l.reading) : '—'), 'n') + tdn(l.downtime || 0) + td(esc(fmtN(c)), 'n', c) + td(esc(l.performer || '—'))
-        + '<td class="noex"><div class="row">' + (k === 'log' && can('log.edit') ? '<button class="btn small primary" data-act="logDone" data-id="' + esc(l.id) + '" type="button">დასრულება</button>' : '') + (can('log.edit') ? '<button class="btn small" data-act="logEdit" data-id="' + esc(l.id) + '" type="button">შეცვლა</button>' : '') + (can('log.delete') ? '<button class="btn small danger" data-act="logDel" data-id="' + esc(l.id) + '" type="button">წაშლა</button>' : '') + '</div></td></tr>'; });
+        + '<td class="noex"><div class="row">' + (k === 'sched' && can('log.edit') ? '<button class="btn small" data-act="logStart" data-id="' + esc(l.id) + '" type="button">დაწყება</button>' : '') + (k !== 'done' && can('log.edit') ? '<button class="btn small primary" data-act="logDone" data-id="' + esc(l.id) + '" type="button">დასრულება</button>' : '') + (can('log.edit') ? '<button class="btn small" data-act="logEdit" data-id="' + esc(l.id) + '" type="button">შეცვლა</button>' : '') + (can('log.delete') ? '<button class="btn small danger" data-act="logDel" data-id="' + esc(l.id) + '" type="button">წაშლა</button>' : '') + '</div></td></tr>'; });
     if (rows.length) body.push('<tr class="tot">' + td('ჯამი') + td('') + td('') + td('') + td('') + td(esc(rows.length + ' ჩანაწერი')) + td('') + td('') + td('') + tdn(td_) + td(esc(fmtN(tc)), 'n', tc) + td('') + '<td class="noex"></td></tr>');
-    return '<p class="fdesc">ნაჩვენებია ' + rows.length + ' / ' + S.log.filter(l => isDone(l) === (k === 'done')).length + ' ჩანაწერი' + (desc.length ? ' · ფილტრები: ' + esc(desc.join('; ')) : '') + ' · ხარჯი ₾</p>'
-      + tbl(k === 'done' ? 'დასრულებული სამუშაოები' : 'მიმდინარე სამუშაოები', [['თარიღი'], ['ტექნიკა'], ['სახეობა'], ['ტიპი'], ['სისტემა'], ['შესრულებული სამუშაო'], ['გამოცვლილი ნაწილები'], ['მიზეზი'], ['ჩვენება', 'n'], ['მოცდენა (დღე)', 'n'], ['ხარჯი (₾)', 'n'], ['შემსრულებელი'], ['მოქმედება', 'noex']], body);
+    return '<p class="fdesc">ნაჩვენებია ' + rows.length + ' / ' + S.log.filter(l => stateOf(l) === LTAB[k]).length + ' ჩანაწერი' + (desc.length ? ' · ფილტრები: ' + esc(desc.join('; ')) : '') + ' · ხარჯი ₾</p>'
+      + tbl(LSTAT[LTAB[k]] + ' სამუშაოები', [['თარიღი'], ['ტექნიკა'], ['სახეობა'], ['ტიპი'], ['სისტემა'], ['შესრულებული სამუშაო'], ['გამოცვლილი ნაწილები'], ['მიზეზი'], ['ჩვენება', 'n'], ['მოცდენა (დღე)', 'n'], ['ხარჯი (₾)', 'n'], ['შემსრულებელი'], ['მოქმედება', 'noex']], body);
   }
 });
-VIEWS.log = logView('log'); VIEWS.done = logView('done');
+VIEWS.sched = logView('sched'); VIEWS.log = logView('log'); VIEWS.done = logView('done');
 function partRow(p) {
   p = p || {};
   return '<div class="rrow"><label class="field wide"><span>ნაწილი / მასალა</span><input class="q-n" value="' + esc(p.n || '') + '" maxlength="120"></label><label class="field"><span>რაოდენობა</span><input class="q-q" type="number" min="0" step="any" value="' + esc(p.q == null ? 1 : p.q) + '"></label><label class="field"><span>ერთეულის ფასი ₾</span><input class="q-c" type="number" min="0" step="any" value="' + esc(p.c == null ? '' : p.c) + '"></label><button class="btn small danger" type="button" data-act="rmrow">წაშლა</button></div>';
@@ -698,7 +702,7 @@ function logForm(l, pre) {
   const isNew = !S.log.some(x => x.id === l.id);
   const f = (id, label, v, type, extra) => fld(label, '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '>');
   const body = '<div class="grid">' + fld('ტექნიკა *', '<select id="lf_eq">' + (l.eq ? '' : opt('', '— აირჩიეთ —', '')) + eqOptions(l.eq, false) + '</select>') + f('lf_date', 'თარიღი *', l.date, 'date')
-    + fld('მდგომარეობა', '<select id="lf_st">' + Object.keys(LSTAT).map(k => opt(k, LSTAT[k], l.status || 'done')).join('') + '</select>')
+    + fld('მდგომარეობა', '<select id="lf_st">' + Object.keys(LSTAT).map(k => opt(k, LSTAT[k], stateOf(l))).join('') + '</select>')
     + fld('სახეობა', '<select id="lf_kind">' + Object.keys(KINDS).map(k => opt(k, KINDS[k], l.kind)).join('') + '</select>')
     + fld('გეგმის პუნქტი (გეგმიურისთვის)', '<select id="lf_plan"></select>')
     + fld('სამუშაოს ტიპი', '<select id="lf_wt">' + Object.keys(WTYPES).map(k => opt(k, WTYPES[k], l.wt)).join('') + '</select>')
@@ -719,12 +723,13 @@ function fillPlanSel(sel) {
 }
 async function saveLog(l, isNew) {
   const eq = val('lf_eq'), work = val('lf_work');
+  if (val('lf_st') !== 'sched' && val('lf_date') > today()) return toast('მომავალი თარიღით სამუშაო მხოლოდ „დაგეგმილი“ შეიძლება იყოს.');
   if (!eq) return toast('აირჩიეთ ტექნიკა.'); if (!val('lf_date')) return toast('მიუთითეთ თარიღი.'); if (!work) return toast('აღწერეთ შესრულებული სამუშაო.');
   const parts = $$('#partRows .rrow').map(r => ({ n: $('.q-n', r).value.trim(), q: num($('.q-q', r).value) || 1, c: num($('.q-c', r).value) })).filter(p => p.n);
   const o = Object.assign({}, l, { eq, status: val('lf_st'), date: val('lf_date'), kind: val('lf_kind'), planId: val('lf_kind') === 'planned' ? val('lf_plan') : '', wt: val('lf_wt'), system: val('lf_sys'), work, parts, cause: val('lf_cause'), causeNote: val('lf_cn'), reading: val('lf_read') === '' ? '' : num(val('lf_read')), downtime: num(val('lf_down')), labor: num(val('lf_labor')), performer: val('lf_perf'), notes: val('lf_notes') });
   $('#logSave').disabled = true;
   const r = await saveRec('log', o, isNew);
-  if (r.ok) { closeModal(); toast(isDone(o) ? 'შენახულია — დასრულებულ სამუშაოებში' : 'შენახულია — მიმდინარე სამუშაოებში'); renderAfterData(); } else $('#logSave').disabled = false;
+  if (r.ok) { closeModal(); toast('შენახულია — ' + LSTAT[o.status]); renderAfterData(); } else $('#logSave').disabled = false;
 }
 function renderAfterData() { if (S.tab && VIEWS[S.tab]) { drawRes(); } }
 
@@ -736,7 +741,7 @@ VIEWS.stats = {
   },
   res() {
     const f = S.f.stats;
-    const logs = S.log.filter(l => (!f.eq || l.eq === f.eq) && (!f.from || l.date >= f.from) && (!f.to || l.date <= f.to));
+    const logs = S.log.filter(l => stateOf(l) !== 'sched' && (!f.eq || l.eq === f.eq) && (!f.from || l.date >= f.from) && (!f.to || l.date <= f.to));
     const eqs = S.eq.filter(e => !f.eq || e.id === f.eq);
     const desc = [f.eq && 'ტექნიკა: ' + eqLabel(f.eq), f.from && 'დან: ' + fmtD(f.from), f.to && 'მდე: ' + fmtD(f.to)].filter(Boolean);
     const pl = logs.filter(l => l.kind === 'planned').length, un = logs.filter(l => l.kind === 'unplanned').length;
@@ -923,8 +928,9 @@ const ACT = {
   eqNew: () => eqForm(), eqEdit: t => eqForm(EQ(t.dataset.id)), eqView: t => eqView(t.dataset.id),
   eqDel: t => { const e = EQ(t.dataset.id); const n = S.log.filter(l => l.eq === e.id).length;
     confirmModal('„' + e.code + ' · ' + e.name + '“ წაიშლება' + (n ? ' (' + n + ' ჩანაწერთან ერთად)' : '') + '. შეგიძლიათ აღადგინოთ „წაშლილებიდან“.', 'წაშლა', async () => { const r = await run(sb.rpc('rec_delete', { p_rtype: 'eq', p_rid: e.id }), 'ნაგავში გადავიდა'); closeModal(); if (r.ok) { await loadAll(); renderTabs(); renderTab(); } }, true); },
-  logNew: () => logForm(), logNewFor: t => { closeModal(); logForm(null, { eq: t.dataset.id }); },
-  logDone: t => { logForm(S.log.find(l => l.id === t.dataset.id)); $('#lf_st').value = 'done'; },
+  logNew: t => logForm(null, { status: t.dataset.st }), logNewFor: t => { closeModal(); logForm(null, { eq: t.dataset.id }); },
+  logDone: t => { logForm(S.log.find(l => l.id === t.dataset.id)); $('#lf_st').value = 'done'; if ($('#lf_date').value > today()) $('#lf_date').value = today(); },
+  logStart: t => { logForm(S.log.find(l => l.id === t.dataset.id)); $('#lf_st').value = 'open'; if ($('#lf_date').value > today()) $('#lf_date').value = today(); },
   logEdit: t => logForm(S.log.find(l => l.id === t.dataset.id)),
   logPlan: t => logForm(null, { eq: t.dataset.eq, planId: t.dataset.pl, kind: 'planned', status: 'done', wt: 'service', work: ((EQ(t.dataset.eq).plans || []).find(p => p.id === t.dataset.pl) || {}).name || '' }),
   logDel: t => { const l = S.log.find(x => x.id === t.dataset.id);
