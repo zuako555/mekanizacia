@@ -188,7 +188,8 @@ const MODS = {
   stats:     { label: 'სტატისტიკა', acts: { view: 'ნახვა' } },
   export:    { label: 'ბეჭდვა და ჩამოტვირთვა', acts: { use: 'გამოყენება' } },
   trash:     { label: 'წაშლილები', acts: { restore: 'ნახვა და აღდგენა', purge: 'სამუდამოდ წაშლა' } },
-  backup:    { label: 'ბაზის ასლი', acts: { use: 'ჩამოტვირთვა / ჩატვირთვა' } }
+  backup:    { label: 'ბაზის ასლი', acts: { use: 'ჩამოტვირთვა / ჩატვირთვა' } },
+  contractors: { label: 'კონტრაქტორები', acts: { view: 'ნახვა', edit: 'დამატება / შეცვლა', delete: 'წაშლა' } }
 };
 const ALL_MODS = Object.keys(MODS);
 const SYSTEMS = ['ძრავი','გადაცემათა კოლოფი','ჰიდრავლიკა','ელექტროსისტემა','სამუხრუჭე სისტემა','საჭე / საკიდარი','ბორბლები / ტრაკები','გაგრილება','საწვავის სისტემა','კაბინა / კარკასი','ფილტრები / ზეთი','სხვა'];
@@ -240,11 +241,11 @@ function errText(e) {
 /* ====================== მდგომარეობა ====================== */
 const S = {
   user: null, profile: null, company: null, mode: '', tab: '', ready: false, recovery: false, loading: false, sig: '',
-  eq: [], log: [], trash: [],
+  eq: [], log: [], trash: [], contractors: [],
   team: [], invites: [], audit: [],
   adm: { companies: [], profiles: [], invites: [], audit: [], tab: 'companies' },
   f: { fleet: { q: '', cat: '', st: '', age: '', plan: '' }, plans: { q: '', eq: '', st: '' },
-       log: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, stats: { eq: '', from: '', to: '' }, sched: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, done: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' } },
+       log: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, stats: { eq: '', from: '', to: '' }, contractors: { q: '' }, sched: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, done: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' } },
   authMode: 'in'
 };
 const sb = (window.supabase && CFG.URL.indexOf('YOUR-PROJECT') < 0)
@@ -269,6 +270,7 @@ function tabsFor() {
   if (can('plans.view')) t.push(['plans', 'გეგმიური შემოწმებები']);
   if (can('log.view')) t.push(['sched', 'დაგეგმილი სამუშაოები'], ['log', 'მიმდინარე სამუშაოები'], ['done', 'დასრულებული სამუშაოები']);
   if (can('stats.view')) t.push(['stats', 'სტატისტიკა']);
+  if (can('contractors.view')) t.push(['contractors', 'კონტრაქტორები']);
   if (can('trash.restore')) t.push(['trash', 'წაშლილები']);
   if (isOwner()) t.push(['team', 'თანამშრომლები']);
   return t;
@@ -382,15 +384,22 @@ async function fetchAll(rtype) {
   }
   return out;
 }
+async function fetchContractors() {
+  const r = await sb.from('contractors').select('*').order('name');
+  if (r.error) throw r.error;
+  return r.data;
+}
 async function loadAll() {
   const jobs = [];
   jobs.push(canAny(['equipment.view', 'plans.view', 'log.view', 'log.create', 'stats.view']) ? fetchAll('eq') : Promise.resolve([]));
   jobs.push(canAny(['log.view', 'plans.view', 'stats.view']) ? fetchAll('log') : Promise.resolve([]));
   jobs.push(can('trash.restore') ? fetchAll('trash') : Promise.resolve([]));
-  const [eq, log, trash] = await Promise.all(jobs);
-  const sig = JSON.stringify([eq, log, trash]);
+  jobs.push(can('contractors.view') ? fetchContractors() : Promise.resolve([]));
+  const [eq, log, trash, contractors] = await Promise.all(jobs);
+  const sig = JSON.stringify([eq, log, trash, contractors]);
   const changed = sig !== S.sig; S.sig = sig;
-  S.eq = eq; S.log = log; S.trash = trash;
+  S.eq = eq; S.log = log; S.trash = trash; S.contractors = contractors;
+  S.contractors.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ka'));
   S.eq.sort((a, b) => (a.code || '').localeCompare(b.code || '', 'ka', { numeric: true }));
   S.log.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''));
   S.trash.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
@@ -780,6 +789,52 @@ VIEWS.trash = {
   }
 };
 
+/* ---------- კონტრაქტორები ---------- */
+const mapUrl = c => (c.lat != null && c.lng != null) ? 'https://www.google.com/maps?q=' + encodeURIComponent(c.lat + ',' + c.lng) : '';
+VIEWS.contractors = {
+  html() {
+    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>კონტრაქტორები და მათი კოორდინატები</h2><div class="row">' + exportBar() + (can('contractors.edit') ? '<button class="btn primary small" data-act="coNew" type="button">+ კონტრაქტორის დამატება</button>' : '') + '</div></div>'
+      + '<div class="grid">' + fld('ძიება (დასახელება, საქმიანობა, ტელეფონი, მისამართი)', fIn('contractors', 'q', 'მაგ: ასფალტი')) + '</div><div id="res"></div></div>';
+  },
+  res() {
+    const q = S.f.contractors.q.toLowerCase();
+    const rows = S.contractors.filter(c => !q || [c.name, c.service, c.contact_person, c.phone, c.email, c.address, c.notes].join(' ').toLowerCase().indexOf(q) >= 0);
+    const body = rows.map(c => {
+      const mu = mapUrl(c);
+      return '<tr>' + td('<b>' + esc(c.name) + '</b>') + td(esc(c.service || '—')) + td(esc(c.contact_person || '—')) + td(c.phone ? '<a href="tel:' + esc(c.phone.replace(/[^\d+]/g, '')) + '">' + esc(c.phone) + '</a>' : '—')
+        + td(c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '—') + td(esc(c.address || '—'))
+        + td(mu ? '<a href="' + esc(mu) + '" target="_blank" rel="noopener">' + esc(c.lat + ', ' + c.lng) + ' ↗</a>' : '—') + td(esc(c.notes || ''))
+        + '<td class="noex"><div class="row">' + (can('contractors.edit') ? '<button class="btn small" data-act="coEdit" data-id="' + esc(c.id) + '" type="button">შეცვლა</button>' : '')
+        + (can('contractors.delete') ? '<button class="btn small danger" data-act="coDel" data-id="' + esc(c.id) + '" type="button">წაშლა</button>' : '') + '</div></td></tr>';
+    });
+    return '<p class="fdesc">ნაჩვენებია ' + rows.length + ' / ' + S.contractors.length + ' კონტრაქტორი</p>' + tbl('კონტრაქტორები', [['დასახელება'], ['საქმიანობა'], ['საკონტაქტო პირი'], ['ტელეფონი'], ['ელფოსტა'], ['მისამართი'], ['GPS კოორდინატები'], ['შენიშვნა'], ['მოქმედება', 'noex']], body, 'კონტრაქტორები ჯერ არ არის დამატებული');
+  }
+};
+function coForm(c) {
+  const isNew = !c; c = c || {};
+  const f = (id, label, v, type, extra) => fld(label, '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '>');
+  modal(isNew ? 'კონტრაქტორის დამატება' : 'კონტრაქტორის შეცვლა',
+    '<div class="grid">' + f('co_name', 'დასახელება *', c.name, 'text', 'maxlength="160"') + f('co_service', 'საქმიანობა / მომსახურება', c.service, 'text', 'maxlength="160"')
+    + f('co_person', 'საკონტაქტო პირი', c.contact_person, 'text', 'maxlength="120"') + f('co_phone', 'ტელეფონი', c.phone, 'tel', 'maxlength="60"')
+    + f('co_email', 'ელფოსტა', c.email, 'email', 'maxlength="190"') + f('co_addr', 'მისამართი', c.address, 'text', 'maxlength="300"')
+    + f('co_lat', 'განედი (lat)', c.lat, 'number', 'step="any" min="-90" max="90" placeholder="მაგ: 42.1500"') + f('co_lng', 'გრძედი (lng)', c.lng, 'number', 'step="any" min="-180" max="180" placeholder="მაგ: 41.6700"') + '</div>'
+    + '<p class="note">GPS კოორდინატები არჩევითია: Google Maps-ში წერტილზე მარჯვენა ღილაკით დააკოპირეთ ორი რიცხვი.</p>'
+    + fld('შენიშვნა', '<textarea id="co_notes" maxlength="2000">' + esc(c.notes || '') + '</textarea>'),
+    '<button class="btn" data-act="mclose" type="button">გაუქმება</button><button class="btn primary" id="coSave" type="button">შენახვა</button>');
+  $('#coSave').onclick = async () => {
+    const name = val('co_name'); if (!name) return toast('მიუთითეთ დასახელება');
+    const nn = id => { const v = val(id).replace(',', '.'); return v === '' ? null : Number(v); };
+    const lat = nn('co_lat'), lng = nn('co_lng');
+    if ((lat == null) !== (lng == null)) return toast('მიუთითეთ ორივე: განედი და გრძედი');
+    if ((lat != null && !(lat >= -90 && lat <= 90)) || (lng != null && !(lng >= -180 && lng <= 180))) return toast('კოორდინატები არასწორია');
+    const o = { name, service: val('co_service') || null, contact_person: val('co_person') || null, phone: val('co_phone') || null, email: val('co_email') || null, address: val('co_addr') || null, lat, lng, notes: val('co_notes') || null };
+    $('#coSave').disabled = true;
+    const r = await run(isNew ? sb.from('contractors').insert(Object.assign({ company_id: S.company.id }, o)) : sb.from('contractors').update(o).eq('id', c.id).select('id'), 'შენახულია');
+    if (r.ok && !isNew && (!r.data || !r.data.length)) { toast('შენახვა ვერ მოხერხდა (უფლება ან ჩანაწერი აღარ არსებობს).'); $('#coSave').disabled = false; return; }
+    if (r.ok) { closeModal(); S.contractors = await fetchContractors(); S.sig = ''; drawRes(); } else $('#coSave').disabled = false;
+  };
+}
+
 /* ---------- თანამშრომლები ---------- */
 function permGrid(mods, cur, prefix) {
   return '<div class="permgrid">' + ALL_MODS.filter(m => mods.indexOf(m) >= 0).map(m => '<fieldset><legend>' + esc(MODS[m].label) + '</legend>' + Object.keys(MODS[m].acts).map(a => '<label class="chk"><input type="checkbox" class="' + prefix + '" value="' + m + '.' + a + '"' + (cur.indexOf(m + '.' + a) >= 0 ? ' checked' : '') + '> ' + esc(MODS[m].acts[a]) + '</label>').join('') + '</fieldset>').join('') + '</div>';
@@ -938,6 +993,9 @@ const ACT = {
   restore: async t => { const r = await run(sb.rpc('rec_restore', { p_trash: t.dataset.id }), 'აღდგენილია'); if (r.ok) { await loadAll(); renderTabs(); drawRes(); } },
   purge: t => confirmModal('ჩანაწერი სამუდამოდ წაიშლება და აღარ აღდგება.', 'სამუდამოდ წაშლა', async () => { const r = await run(sb.rpc('rec_purge', { p_trash: t.dataset.id }), 'წაიშალა'); closeModal(); if (r.ok) { await loadAll(); drawRes(); } }, true),
   purgeAll: () => confirmModal('ნაგავი მთლიანად გასუფთავდება და აღდგენა შეუძლებელი იქნება.', 'გასუფთავება', async () => { const r = await run(sb.rpc('rec_purge', { p_trash: null }), 'გასუფთავდა'); closeModal(); if (r.ok) { await loadAll(); drawRes(); } }, true),
+  coNew: () => coForm(), coEdit: t => coForm(S.contractors.find(x => x.id === t.dataset.id)),
+  coDel: t => { const c = S.contractors.find(x => x.id === t.dataset.id);
+    confirmModal('კონტრაქტორი „' + c.name + '“ სამუდამოდ წაიშლება.', 'წაშლა', async () => { const r = await run(sb.from('contractors').delete().eq('id', c.id), 'წაიშალა'); closeModal(); if (r.ok) { S.contractors = await fetchContractors(); S.sig = ''; drawRes(); } }, true); },
   invNew: () => invForm(),
   invCancel: t => confirmModal('მოწვევა გაუქმდება: ' + t.dataset.id, 'გაუქმება', async () => { const r = await run(sb.rpc('team_cancel_invite', { p_email: t.dataset.id }), 'გაუქმდა'); closeModal(); if (r.ok) { if (isSuper()) await loadAdmin(); else await loadTeam(); renderTab(); } }, true),
   uEdit: t => { if (isSuper()) { const u = S.adm.profiles.find(x => x.id === t.dataset.id); const c = S.adm.companies.find(x => x.id === u.company_id); userForm(u.id, c ? c.modules : ALL_MODS); } else userForm(t.dataset.id, S.company.modules); },
