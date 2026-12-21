@@ -78,6 +78,13 @@ tr.tot td{font-weight:600;background:var(--bg)}
 .permgrid fieldset{border:1px solid var(--line);border-radius:6px;margin:0;padding:8px 10px}
 .permgrid legend{font-size:12px;font-weight:600;color:var(--muted);padding:0 4px}
 .chk{display:flex;gap:8px;align-items:center;padding:2px 0;cursor:pointer}
+.xl-sec{border:1px solid var(--line);border-radius:8px;margin:0;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.xl-sec legend{font-weight:600;padding:0 6px}
+.xl-sec h4{margin:0;font-size:13px}
+.xl-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:2px 12px}
+.xl-list{max-height:210px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+.xl-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.xl-bar input[type=search]{flex:1;min-width:140px}
 .msg{padding:8px 10px;border-radius:6px;font-size:13px}
 .msg.err{background:var(--bad-soft);color:var(--bad)}
 .msg.ok{background:var(--ok-soft);color:var(--ok)}
@@ -926,9 +933,10 @@ const fdescTxt = () => (($('#res .fdesc') || {}).textContent || '').trim();
 function head() { return [S.company ? S.company.name : '', curTitle(), 'დრო: ' + fmtDT(new Date().toISOString()), fdescTxt()].filter(Boolean); }
 function dl(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 const fname = ext => 'mekanizacia-' + S.tab + '-' + today() + '.' + ext;
-function exXlsx() {
+// ძველი, მარტივი Excel ექსპორტი — რეზერვად, თუ ახალი ბიბლიოთეკა ვერ ჩაიტვირთა
+function exXlsxBasic(tables) {
   if (!window.XLSX) return toast('Excel ბიბლიოთეკა ვერ ჩაიტვირთა. გამოიყენეთ CSV ან ბეჭდვა.');
-  const wb = XLSX.utils.book_new(), tables = collect(); const used = {};
+  const wb = XLSX.utils.book_new(); const used = {};
   tables.forEach((t, i) => {
     const aoa = head().map(x => [x]).concat([[]], [t.hdr], t.raw);
     const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -936,8 +944,87 @@ function exXlsx() {
     let nm = (t.title || curTitle() || 'Sheet').replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 28) || 'Sheet'; if (used[nm]) nm = nm.slice(0, 25) + ' ' + (i + 1); used[nm] = 1;
     XLSX.utils.book_append_sheet(wb, ws, nm);
   });
-  if (!tables.length) return toast('ექსპორტისთვის მონაცემი არ არის.');
   XLSX.writeFile(wb, fname('xlsx'));
+}
+let xlLoad = null;
+function loadExcelJS() {
+  if (window.ExcelJS) return Promise.resolve(true);
+  if (!xlLoad) xlLoad = new Promise(res => { const sc = document.createElement('script'); sc.src = 'exceljs.min.js'; sc.onload = () => res(!!window.ExcelJS); sc.onerror = () => { xlLoad = null; res(false); }; document.head.appendChild(sc); });
+  return xlLoad;
+}
+const xlRowLbl = r => r.filter(x => x && x !== '—').slice(0, 3).join(' · ') || '(ცარიელი)';
+// ღილაკი „Excel“ ჯერ არჩევანს ხსნის: რომელი სვეტები და რომელი სტრიქონები ჩავწეროთ ფაილში
+function exXlsx() {
+  const tables = collect();
+  if (!tables.length) return toast('ექსპორტისთვის მონაცემი არ არის.');
+  loadExcelJS();
+  const secs = tables.map((t, ti) => '<fieldset class="xl-sec" data-t="' + ti + '"><legend>' + esc(t.title || curTitle() || 'ცხრილი') + '</legend>'
+    + '<h4>სვეტები</h4><div class="xl-cols">' + t.hdr.map((h, c) => '<label class="chk"><input type="checkbox" class="xc" value="' + c + '" checked> ' + esc(h) + '</label>').join('') + '</div>'
+    + '<h4>სტრიქონები <span class="note xl-cnt"></span></h4>'
+    + '<div class="xl-bar"><input type="search" class="xq" placeholder="სიაში ძიება"><button class="btn small xall" type="button">ყველას მონიშვნა</button><button class="btn small xnone" type="button">მონიშვნის მოხსნა</button></div>'
+    + '<div class="xl-list">' + (t.rows.length ? t.rows.map((r, i) => '<label class="chk xi" data-q="' + esc(r.join(' ').toLowerCase()) + '"><input type="checkbox" class="xr" value="' + i + '" checked> ' + esc(xlRowLbl(r)) + '</label>').join('') : '<span class="note">სტრიქონები არ არის</span>') + '</div></fieldset>').join('');
+  modal('Excel-ში გადმოწერა', '<p class="note">მონიშნეთ, რა გადაწერილი იყოს ფაილში. ფაილი გაფორმებული და ფილტრებით იქნება.</p>' + secs,
+    '<button class="btn" data-act="mclose" type="button">გაუქმება</button><button class="btn primary" id="xlGo" type="button">გადმოწერა</button>');
+  const upd = sec => { const all = $$('.xr', sec), on = all.filter(x => x.checked).length; $('.xl-cnt', sec).textContent = '— არჩეულია ' + on + ' / ' + all.length; };
+  $$('.xl-sec').forEach(sec => {
+    upd(sec);
+    sec.addEventListener('change', e => { if (e.target.classList.contains('xr')) upd(sec); });
+    $('.xq', sec).addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); $$('.xi', sec).forEach(l => { l.hidden = !!q && l.dataset.q.indexOf(q) < 0; }); });
+    const setVis = on => { $$('.xi', sec).forEach(l => { if (!l.hidden) l.querySelector('.xr').checked = on; }); upd(sec); };
+    $('.xall', sec).onclick = () => setVis(true); $('.xnone', sec).onclick = () => setVis(false);
+  });
+  $('#xlGo').onclick = async () => {
+    const picked = [];
+    $$('.xl-sec').forEach(sec => {
+      const t = tables[Number(sec.dataset.t)];
+      const cols = $$('.xc:checked', sec).map(x => Number(x.value));
+      const rws = $$('.xr:checked', sec).map(x => Number(x.value));
+      if (cols.length && rws.length) picked.push({ title: t.title, hdr: cols.map(c => t.hdr[c]), raw: rws.map(i => cols.map(c => t.raw[i][c])) });
+    });
+    if (!picked.length) return toast('მონიშნეთ მინიმუმ ერთი სვეტი და ერთი სტრიქონი.');
+    $('#xlGo').disabled = true;
+    try {
+      if (await loadExcelJS()) await buildXlsx(picked); else exXlsxBasic(picked.map(p => ({ title: p.title, hdr: p.hdr, raw: p.raw, rows: p.raw.map(r => r.map(String)) })));
+      closeModal();
+    } catch (e) { toast('Excel ფაილის შექმნა ვერ მოხერხდა: ' + (e && e.message || e)); $('#xlGo').disabled = false; }
+  };
+}
+async function buildXlsx(sheets) {
+  const wb = new ExcelJS.Workbook(); wb.creator = 'FleetSaaS'; wb.created = new Date();
+  const used = {}, line = { style: 'thin', color: { argb: 'FFB8C2CC' } }, border = { top: line, left: line, bottom: line, right: line };
+  const info = [(S.company ? S.company.name + ' — ' : '') + curTitle(), ['დრო: ' + fmtDT(new Date().toISOString()), fdescTxt()].filter(Boolean).join('   ·   ')];
+  sheets.forEach((t, i) => {
+    let nm = (t.title || curTitle() || 'Sheet').replace(/[\\\/\?\*\[\]:]/g, ' ').trim().slice(0, 28) || 'Sheet'; if (used[nm]) nm = nm.slice(0, 25) + ' ' + (i + 1); used[nm] = 1;
+    const ws = wb.addWorksheet(nm, { views: [{ state: 'frozen', ySplit: 4, showGridLines: false }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4', margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } } });
+    const n = t.hdr.length;
+    ws.getCell(1, 1).value = info[0]; ws.getCell(1, 1).font = { bold: true, size: 14, color: { argb: 'FF1F3A5F' } };
+    ws.getCell(2, 1).value = info[1]; ws.getCell(2, 1).font = { size: 10, color: { argb: 'FF5B6770' } };
+    if (n > 1) { ws.mergeCells(1, 1, 1, n); ws.mergeCells(2, 1, 2, n); }
+    ws.getRow(1).height = 22;
+    const hr = ws.getRow(4); hr.height = 30;
+    t.hdr.forEach((h, c) => { const cell = hr.getCell(c + 1); cell.value = h; cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } }; cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; cell.border = border; });
+    t.raw.forEach((r, ri) => {
+      const row = ws.getRow(5 + ri);
+      r.forEach((v, c) => {
+        const cell = row.getCell(c + 1); const isNum = typeof v === 'number'; let val = v;
+        const m = !isNum && typeof v === 'string' && v.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+        if (m) { val = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])); cell.numFmt = 'dd.mm.yyyy'; }
+        else if (isNum) cell.numFmt = Number.isInteger(v) ? '#,##0' : '#,##0.00';
+        cell.value = val;
+        cell.alignment = { vertical: 'top', wrapText: true, horizontal: isNum ? 'right' : m ? 'center' : 'left' };
+        cell.border = border;
+        if (ri % 2) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F6F9' } };
+      });
+    });
+    t.hdr.forEach((h, c) => {
+      let w = h.length * 1.1 + 4;
+      t.raw.slice(0, 300).forEach(r => { const v = r[c]; const len = v instanceof Date ? 11 : String(v == null ? '' : v).length; w = Math.max(w, len * 1.15 + 2); });
+      ws.getColumn(c + 1).width = Math.max(9, Math.min(48, w));
+    });
+    ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + t.raw.length, column: n } };
+  });
+  const buf = await wb.xlsx.writeBuffer();
+  dl(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fname('xlsx'));
 }
 function exCsv() {
   const q = v => '"' + String(v).replace(/"/g, '""') + '"'; const tables = collect();
