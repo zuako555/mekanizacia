@@ -922,10 +922,10 @@ function collect() {
   return $$('#res table').map(t => {
     const heads = Array.from(t.tHead.rows[0].cells); const keep = heads.map(h => !h.classList.contains('noex'));
     const hdr = heads.filter((h, i) => keep[i]).map(h => h.textContent.trim());
-    const rows = [], raw = [];
-    Array.from(t.tBodies[0].rows).forEach(r => { if (r.querySelector('td[colspan]')) return; const cells = Array.from(r.cells).filter((c, i) => keep[i]);
+    const rows = [], raw = [], tot = [];
+    Array.from(t.tBodies[0].rows).forEach(r => { if (r.querySelector('td[colspan]')) return; tot.push(r.classList.contains('tot')); const cells = Array.from(r.cells).filter((c, i) => keep[i]);
       rows.push(cells.map(c => c.textContent.replace(/\s+/g, ' ').trim())); raw.push(cells.map(c => c.dataset.v != null && c.dataset.v !== '' && !isNaN(Number(c.dataset.v)) && c.classList.contains('n') ? Number(c.dataset.v) : c.textContent.replace(/\s+/g, ' ').trim())); });
-    return { title: ((t.querySelector('caption') || {}).textContent || '').trim(), hdr, rows, raw };
+    return { title: ((t.querySelector('caption') || {}).textContent || '').trim(), hdr, rows, raw, tot };
   });
 }
 const curTitle = () => (tabsFor().find(t => t[0] === S.tab) || ['', ''])[1];
@@ -962,7 +962,7 @@ function exXlsx() {
     + '<h4>სვეტები</h4><div class="xl-cols">' + t.hdr.map((h, c) => '<label class="chk"><input type="checkbox" class="xc" value="' + c + '" checked> ' + esc(h) + '</label>').join('') + '</div>'
     + '<h4>სტრიქონები <span class="note xl-cnt"></span></h4>'
     + '<div class="xl-bar"><input type="search" class="xq" placeholder="სიაში ძიება"><button class="btn small xall" type="button">ყველას მონიშვნა</button><button class="btn small xnone" type="button">მონიშვნის მოხსნა</button></div>'
-    + '<div class="xl-list">' + (t.rows.length ? t.rows.map((r, i) => '<label class="chk xi" data-q="' + esc(r.join(' ').toLowerCase()) + '"><input type="checkbox" class="xr" value="' + i + '" checked> ' + esc(xlRowLbl(r)) + '</label>').join('') : '<span class="note">სტრიქონები არ არის</span>') + '</div></fieldset>').join('');
+    + '<div class="xl-list">' + (t.rows.length ? t.rows.map((r, i) => t.tot[i] ? '' : '<label class="chk xi" data-q="' + esc(r.join(' ').toLowerCase()) + '"><input type="checkbox" class="xr" value="' + i + '" checked> ' + esc(xlRowLbl(r)) + '</label>').join('') : '<span class="note">სტრიქონები არ არის</span>') + '</div></fieldset>').join('');
   modal('Excel-ში გადმოწერა', '<p class="note">მონიშნეთ, რა გადაწერილი იყოს ფაილში. ფაილი გაფორმებული და ფილტრებით იქნება.</p>' + secs,
     '<button class="btn" data-act="mclose" type="button">გაუქმება</button><button class="btn primary" id="xlGo" type="button">გადმოწერა</button>');
   const upd = sec => { const all = $$('.xr', sec), on = all.filter(x => x.checked).length; $('.xl-cnt', sec).textContent = '— არჩეულია ' + on + ' / ' + all.length; };
@@ -1001,6 +1001,14 @@ async function buildXlsx(sheets) {
     ws.getCell(2, 1).value = info[1]; ws.getCell(2, 1).font = { size: 10, color: { argb: 'FF5B6770' } };
     if (n > 1) { ws.mergeCells(1, 1, 1, n); ws.mergeCells(2, 1, 2, n); }
     ws.getRow(1).height = 22;
+    // ჯამების სტრიქონი: SUBTOTAL ითვლის მხოლოდ ფილტრის შემდეგ დარჩენილ სტრიქონებს
+    const sumCols = t.hdr.map((h, c) => c).filter(c => /₾|დღე|ხარჯ/.test(t.hdr[c]) && t.raw.length && t.raw.every(r => typeof r[c] === 'number'));
+    if (sumCols.length) {
+      const tr = ws.getRow(3); tr.height = 20;
+      for (let c = 1; c <= n; c++) { const cl = tr.getCell(c); cl.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF4CC' } }; cl.border = border; }
+      const lb = tr.getCell(1); lb.value = 'ჯამი (ფილტრის მიხედვით)'; lb.font = { bold: true }; lb.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false };
+      sumCols.forEach(c => { const L = ws.getColumn(c + 1).letter; const cl = tr.getCell(c + 1); cl.value = { formula: 'SUBTOTAL(109,' + L + '5:' + L + (4 + t.raw.length) + ')', result: t.raw.reduce((a, r) => a + r[c], 0) }; cl.numFmt = '#,##0.00'; cl.font = { bold: true }; cl.alignment = { vertical: 'middle', horizontal: 'right' }; });
+    }
     const hr = ws.getRow(4); hr.height = 30;
     t.hdr.forEach((h, c) => { const cell = hr.getCell(c + 1); cell.value = h; cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } }; cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; cell.border = border; });
     t.raw.forEach((r, ri) => {
