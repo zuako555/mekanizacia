@@ -88,6 +88,11 @@ tr.tot td{font-weight:600;background:var(--bg)}
 .msg{padding:8px 10px;border-radius:6px;font-size:13px}
 .msg.err{background:var(--bad-soft);color:var(--bad)}
 .msg.ok{background:var(--ok-soft);color:var(--ok)}
+.rdlist{display:flex;flex-direction:column;gap:8px}
+.rdrow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px;border:1px solid var(--line);border-radius:8px}
+.rdrow>div:first-child{flex:1 1 200px;min-width:0}
+.rdin{display:flex;gap:8px;flex:1 1 240px}
+.rdin input{flex:1;min-width:0;font-size:16px;padding:9px 10px}
 .divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
 .divider:before,.divider:after{content:"";flex:1;border-top:1px solid var(--line)}
 .empty{padding:22px;text-align:center;color:var(--muted)}
@@ -189,7 +194,7 @@ const CFG = {
 
 /* ====================== კატალოგები ====================== */
 const MODS = {
-  equipment: { label: 'ტექნიკა', acts: { view: 'ნახვა', edit: 'დამატება / შეცვლა', delete: 'წაშლა' } },
+  equipment: { label: 'ტექნიკა', acts: { view: 'ნახვა', reading: 'ჩვენების (გარბენი / მ/სთ) შეყვანა', edit: 'დამატება / შეცვლა', delete: 'წაშლა' } },
   plans:     { label: 'გეგმიური შემოწმებები', acts: { view: 'ნახვა', manage: 'გეგმების შექმნა / შეცვლა' } },
   log:       { label: 'შეკეთების ჟურნალი', acts: { view: 'ნახვა', create: 'დამატება', edit: 'შეცვლა', delete: 'წაშლა' } },
   stats:     { label: 'სტატისტიკა', acts: { view: 'ნახვა' } },
@@ -213,7 +218,7 @@ const KINDS = { planned: 'გეგმიური', unplanned: 'არაგე
 const STATUSES = { active: 'მუშა', repair: 'რემონტში', idle: 'გაჩერებული', retired: 'ჩამოწერილი' };
 const CATS = ['ექსკავატორი','ბულდოზერი','ავტოამწე','თვითმცლელი','ნაგვისმზიდი','სატვირთო','მსუბუქი','ტრაქტორი','სპეცტექნიკა','სხვა'];
 const PSTATE = { over: ['ვადაგასული', 'c-bad', 3], soon: ['ახლოვდება', 'c-warn', 2], ok: ['წესრიგშია', 'c-ok', 1], none: ['—', 'c-n', 0] };
-const AUDIT = { 'eq.add':'ტექნიკა დაემატა','eq.edit':'ტექნიკა შეიცვალა','eq.delete':'ტექნიკა წაიშალა','log.add':'ჩანაწერი დაემატა','log.edit':'ჩანაწერი შეიცვალა','log.delete':'ჩანაწერი წაიშალა',
+const AUDIT = { 'eq.add':'ტექნიკა დაემატა','eq.edit':'ტექნიკა შეიცვალა','eq.delete':'ტექნიკა წაიშალა','eq.reading':'ჩვენება შევიდა','tpl.add':'შაბლონი დაემატა','tpl.edit':'შაბლონი შეიცვალა','tpl.delete':'შაბლონი წაიშალა','contractor.add':'კონტრაქტორი დაემატა','contractor.edit':'კონტრაქტორი შეიცვალა','contractor.delete':'კონტრაქტორი წაიშალა','log.add':'ჩანაწერი დაემატა','log.edit':'ჩანაწერი შეიცვალა','log.delete':'ჩანაწერი წაიშალა',
   'check.add':'ჩეკ-ლისტი შეივსო','check.edit':'ჩეკ-ლისტი შეიცვალა','restore':'აღდგენა','trash.purge':'სამუდამოდ წაშლა','import':'ასლის ჩატვირთვა','user.invite':'მოწვევა','user.invite.cancel':'მოწვევა გაუქმდა',
   'user.perms':'უფლებები შეიცვალა','user.delete':'მომხმარებელი წაიშალა','company.register':'კომპანიის რეგისტრაცია','company.create':'კომპანია შეიქმნა','company.status':'კომპანიის სტატუსი / ფუნქციები' };
 
@@ -249,11 +254,11 @@ function errText(e) {
 /* ====================== მდგომარეობა ====================== */
 const S = {
   user: null, profile: null, company: null, mode: '', tab: '', ready: false, recovery: false, loading: false, sig: '',
-  eq: [], log: [], trash: [], contractors: [],
+  eq: [], log: [], trash: [], contractors: [], tpl: [], ver: {}, rd: {},
   team: [], invites: [], audit: [],
   adm: { companies: [], profiles: [], invites: [], audit: [], tab: 'companies' },
   f: { fleet: { q: '', cat: '', st: '', age: '', plan: '', dept: '', own: '' }, plans: { q: '', eq: '', st: '' },
-       log: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, stats: { eq: '', from: '', to: '' }, contractors: { q: '' }, sched: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, done: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' } },
+       log: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, stats: { eq: '', from: '', to: '' }, contractors: { q: '' }, reads: { q: '', cat: '' }, sched: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, done: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' } },
   authMode: 'in'
 };
 const sb = (window.supabase && CFG.URL.indexOf('YOUR-PROJECT') < 0)
@@ -267,6 +272,7 @@ function can(p) {
   return pr.role === 'owner' || (pr.perms || []).indexOf(p) >= 0;
 }
 const canAny = list => list.some(can);
+const canRead = () => can('equipment.reading') || can('equipment.edit');
 const isOwner = () => S.mode === 'co' && S.profile.role === 'owner';
 const isSuper = () => S.mode === 'admin';
 function tabsFor() {
@@ -276,6 +282,7 @@ function tabsFor() {
   const t = [];
   if (canAny(['equipment.view'])) t.push(['fleet', 'ტექნიკა']);
   if (hasMod('fleetreg') && can('fleetreg.view')) t.push(['fleetsum', 'შეჯამება']);
+  if (canRead()) t.push(['reads', 'ჩვენების შეყვანა']);
   if (can('plans.view')) t.push(['plans', 'გეგმიური შემოწმებები']);
   if (can('log.view')) t.push(['sched', 'დაგეგმილი სამუშაოები'], ['log', 'მიმდინარე სამუშაოები'], ['done', 'დასრულებული სამუშაოები']);
   if (can('stats.view')) t.push(['stats', 'სტატისტიკა']);
@@ -350,7 +357,7 @@ async function doOnboard() {
 function resetState() {
   delete STATUSES.writeoff; delete STATUSES.unclear;
   S.user = S.profile = S.company = null; S.ready = false; S.mode = ''; S.tab = '';
-  S.eq = []; S.log = []; S.trash = []; S.team = []; S.invites = []; S.audit = [];
+  S.eq = []; S.log = []; S.trash = []; S.contractors = []; S.tpl = []; S.ver = {}; S.rd = {}; S.sig = ''; S.team = []; S.invites = []; S.audit = [];
   closeModal();
 }
 async function logout() { await sb.auth.signOut(); resetState(); show('auth'); }
@@ -386,8 +393,9 @@ function route() {
 async function fetchAll(rtype) {
   let out = [], from = 0;
   for (;;) {
-    const r = await sb.from('records').select('rid,data').eq('rtype', rtype).order('rid').range(from, from + 999);
+    const r = await sb.from('records').select('rid,data,updated_at').eq('rtype', rtype).order('rid').range(from, from + 999);
     if (r.error) throw r.error;
+    r.data.forEach(x => { S.ver[rtype + ':' + x.rid] = x.updated_at; });
     out = out.concat(r.data.map(x => rtype === 'trash' ? Object.assign({}, x.data, { __rid: x.rid }) : x.data));
     if (r.data.length < 1000) break;
     from += 1000;
@@ -401,14 +409,16 @@ async function fetchContractors() {
 }
 async function loadAll() {
   const jobs = [];
-  jobs.push(canAny(['equipment.view', 'plans.view', 'log.view', 'log.create', 'stats.view']) ? fetchAll('eq') : Promise.resolve([]));
+  jobs.push(canAny(['equipment.view', 'equipment.reading', 'plans.view', 'log.view', 'log.create', 'stats.view']) ? fetchAll('eq') : Promise.resolve([]));
   jobs.push(canAny(['log.view', 'plans.view', 'stats.view']) ? fetchAll('log') : Promise.resolve([]));
   jobs.push(can('trash.restore') ? fetchAll('trash') : Promise.resolve([]));
   jobs.push(can('contractors.view') ? fetchContractors() : Promise.resolve([]));
-  const [eq, log, trash, contractors] = await Promise.all(jobs);
-  const sig = JSON.stringify([eq, log, trash, contractors]);
+  jobs.push(canAny(['plans.view', 'plans.manage']) ? fetchAll('tpl') : Promise.resolve([]));
+  const [eq, log, trash, contractors, tpl] = await Promise.all(jobs);
+  const sig = JSON.stringify([eq, log, trash, contractors, tpl]);
   const changed = sig !== S.sig; S.sig = sig;
   S.eq = eq; S.log = log; S.trash = trash; S.contractors = contractors;
+  S.tpl = tpl.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ka'));
   S.contractors.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ka'));
   S.eq.sort((a, b) => (a.code || '').localeCompare(b.code || '', 'ka', { numeric: true }));
   S.log.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''));
@@ -457,6 +467,14 @@ function renderTabs() {
 const EQ = id => S.eq.find(e => e.id === id);
 const eqLabel = id => { const e = EQ(id); return e ? (e.code || '') + ' · ' + (e.name || '') : '— (წაშლილი)'; };
 function curReading(e) { let m = num(e.reading); S.log.forEach(l => { if (l.eq === e.id && l.reading !== '' && l.reading != null && num(l.reading) > m) m = num(l.reading); }); return m; }
+// საეჭვო ჩვენება: მიმდინარეზე ნაკლები ან უჩვეულოდ დიდი ნახტომი. აბრუნებს გამაფრთხილებელ ტექსტს ან ''
+function readingWarn(e, v, cur) {
+  if (!e || !v) return '';
+  const u = ' ' + unitOf(e), mh = e.unit === 'mh';
+  if (cur > 0 && v - cur > (mh ? 1000 : 20000)) return 'ახალი ჩვენება (' + fmtN(v) + u + ') მიმდინარეზე (' + fmtN(cur) + u + ') ' + fmtN(v - cur) + '-ით მეტია. რიცხვი ნამდვილად სწორია?';
+  if (!cur && v > (mh ? 100000 : 2000000)) return 'ჩვენება უჩვეულოდ დიდია: ' + fmtN(v) + u + '. რიცხვი ნამდვილად სწორია?';
+  return '';
+}
 const unitOf = e => e.unit === 'mh' ? 'მ/სთ' : 'კმ';
 const ageOf = e => e.year ? new Date().getFullYear() - Number(e.year) : null;
 const ageTxt = e => { const a = ageOf(e); return a == null ? '—' : a + ' წ.'; };
@@ -573,6 +591,7 @@ VIEWS.fleet = {
         + td(esc(fmtN(curReading(e)) + ' ' + unitOf(e)), 'n', curReading(e)) + (reg ? td(esc(e.dept || '—')) + td(esc(e.ownership || '—')) : '') + td(chip(STATUSES[e.status] || '—', stc))
         + td(w && w.i.state !== 'none' ? chip(PSTATE[w.i.state][0], PSTATE[w.i.state][1]) + ' ' + esc(w.pl.name) : '—') + tdn(cnt)
         + '<td class="noex"><div class="row"><button class="btn small" data-act="eqView" data-id="' + esc(e.id) + '" type="button">დეტალები</button>'
+        + (canRead() ? '<button class="btn small" data-act="rdOne" data-id="' + esc(e.id) + '" type="button">ჩვენება</button>' : '')
         + (can('equipment.edit') ? '<button class="btn small" data-act="eqEdit" data-id="' + esc(e.id) + '" type="button">შეცვლა</button>' : '')
         + (can('equipment.delete') ? '<button class="btn small danger" data-act="eqDel" data-id="' + esc(e.id) + '" type="button">წაშლა</button>' : '') + '</div></td></tr>';
     });
@@ -581,7 +600,7 @@ VIEWS.fleet = {
 };
 function eqForm(e) {
   e = e || { id: uid(), status: 'active', unit: 'km', plans: [] };
-  const isNew = !EQ(e.id);
+  const isNew = !EQ(e.id); let ver = verOf('eq', e.id);
   const mp = can('plans.manage');
   const f = (id, label, v, type, extra) => fld(label, '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '>');
   const body = '<div class="grid">' + f('ef_code', 'კოდი *', e.code, 'text', 'maxlength="30"') + f('ef_name', 'დასახელება *', e.name, 'text', 'maxlength="120"')
@@ -595,7 +614,8 @@ function eqForm(e) {
     + fld('შენიშვნა', '<textarea id="ef_notes">' + esc(e.notes || '') + '</textarea>')
     + (mp ? '<h3>გეგმიური შემოწმებები (ინტერვალები)</h3><p class="note">მიუთითეთ დღეებით და / ან გარბენით / მოტოსაათებით. მაგ: „ზეთის შეცვლა — 180 დღე, 10 000 კმ“.</p><div id="planRows" style="display:flex;flex-direction:column;gap:8px">' + (e.plans || []).map(planRow).join('') + '</div><button class="btn small" type="button" data-act="addPlan" style="align-self:flex-start">+ გეგმიური პუნქტი</button>' : '');
   modal(isNew ? 'ტექნიკის დამატება' : 'ტექნიკის შეცვლა', body, '<button class="btn" data-act="mclose" type="button">გაუქმება</button><button class="btn primary" id="eqSave" type="button">შენახვა</button>');
-  $('#eqSave').onclick = () => saveEq(e, isNew);
+  const save = () => saveEq(e, isNew, ver, () => conflictBox(() => eqForm(EQ(e.id)), () => { e = EQ(e.id); ver = verOf('eq', e.id); save(); }));
+  $('#eqSave').onclick = save;
 }
 function planRow(p) {
   p = p || { id: uid() };
@@ -606,31 +626,57 @@ function planRow(p) {
     + '<label class="field"><span>საწყისი ჩვენება</span><input class="p-r" type="number" min="0" value="' + esc(p.startReading == null ? '' : p.startReading) + '"></label>'
     + '<button class="btn small danger" type="button" data-act="rmrow">წაშლა</button></div>';
 }
-async function saveEq(e, isNew) {
+async function saveEq(e, isNew, ver, onConflict) {
   const code = val('ef_code'), name = val('ef_name');
   if (!code || !name) return toast('კოდი და დასახელება სავალდებულოა.');
   if (S.eq.some(x => x.id !== e.id && (x.code || '').toLowerCase() === code.toLowerCase())) return toast('ასეთი კოდი უკვე არსებობს.');
+  const nr = num(val('ef_read')), warn = nr !== num(e.reading) ? readingWarn(Object.assign({}, e, { unit: val('ef_unit') }), nr, isNew ? 0 : curReading(e)) : '';
+  if (nr < 0) return toast('ჩვენება უარყოფითი ვერ იქნება.');
+  if (warn && !confirm(warn)) return;
   const year = val('ef_year');
   const o = Object.assign({}, e, { id: e.id, code, name, category: val('ef_cat'), plate: val('ef_plate'), vin: val('ef_vin'), make: val('ef_make'), year: year ? Number(year) : '', acquired: val('ef_acq'), unit: val('ef_unit'), reading: val('ef_read') === '' ? 0 : num(val('ef_read')), status: val('ef_st'), notes: val('ef_notes') }, hasMod('fleetreg') ? regFormRead() : {});
   if (can('plans.manage') && $('#planRows')) {
     o.plans = $$('#planRows .rrow').map(r => ({ id: r.dataset.pid, name: $('.p-n', r).value.trim(), days: $('.p-d', r).value.trim(), units: $('.p-u', r).value.trim(), start: $('.p-s', r).value, startReading: $('.p-r', r).value.trim() })).filter(p => p.name && (num(p.days) || num(p.units)));
   } else o.plans = e.plans || [];
   $('#eqSave').disabled = true;
-  const r = await saveRec('eq', o, isNew);
-  if (r.ok) { closeModal(); toast('შენახულია'); drawRes(); } else $('#eqSave').disabled = false;
+  const r = await saveRec('eq', o, isNew, ver);
+  if (r.ok) { closeModal(); toast('შენახულია'); drawRes(); } else { $('#eqSave').disabled = false; if (r.conflict) onConflict(); }
 }
-async function saveRec(rtype, obj, isNew) {
-  const q = isNew ? sb.from('records').insert({ company_id: S.company.id, rtype, rid: obj.id, data: obj })
-    : sb.from('records').update({ data: obj }).eq('company_id', S.company.id).eq('rtype', rtype).eq('rid', obj.id).select('rid');
+// ვისაც მხოლოდ დამატება შეუძლია და ნახვა არა, მას ბაზა ახალ სტრიქონს უკან ვერ უბრუნებს
+const canSee = { eq: () => canAny(['equipment.view', 'equipment.reading', 'plans.view', 'log.view', 'log.create', 'stats.view']), log: () => canAny(['log.view', 'plans.view', 'stats.view']), tpl: () => true };
+const verOf = (rtype, id) => S.ver[rtype + ':' + id];
+// ver — ვერსია, რომელიც ფორმის გახსნისას იყო. თუ ამასობაში სხვამ შეცვალა, არაფერი გადაეწერება და ბრუნდება { conflict: true }
+async function saveRec(rtype, obj, isNew, ver) {
+  let q;
+  if (isNew) { q = sb.from('records').insert({ company_id: S.company.id, rtype, rid: obj.id, data: obj }); if (canSee[rtype]()) q = q.select('rid,updated_at'); }
+  else {
+    q = sb.from('records').update({ data: obj }).eq('company_id', S.company.id).eq('rtype', rtype).eq('rid', obj.id);
+    if (ver) q = q.eq('updated_at', ver);
+    q = q.select('rid,updated_at');
+  }
   const r = await run(q);
   if (!r.ok) return r;
-  if (!isNew && (!r.data || !r.data.length)) { toast('შენახვა ვერ მოხერხდა (უფლება ან ჩანაწერი აღარ არსებობს).'); return { ok: false }; }
-  const arr = S[rtype]; const i = arr.findIndex(x => x.id === obj.id);
-  if (i >= 0) arr[i] = obj; else arr.push(obj);
+  const arr = S[rtype];
+  const put = o => { const i = arr.findIndex(x => x.id === o.id); if (i >= 0) arr[i] = o; else arr.push(o); };
+  if (!isNew && (!r.data || !r.data.length)) {
+    const f = await run(sb.from('records').select('data,updated_at').eq('company_id', S.company.id).eq('rtype', rtype).eq('rid', obj.id).maybeSingle());
+    if (f.ok && f.data && ver && f.data.updated_at !== ver) { put(f.data.data); S.ver[rtype + ':' + obj.id] = f.data.updated_at; S.sig = ''; return { ok: false, conflict: true }; }
+    if (f.ok) toast('შენახვა ვერ მოხერხდა (უფლება ან ჩანაწერი აღარ არსებობს).');
+    return { ok: false };
+  }
+  put(obj); if (r.data && r.data.length) S.ver[rtype + ':' + obj.id] = r.data[0].updated_at;
   S.sig = '';
   if (rtype === 'eq') S.eq.sort((a, b) => (a.code || '').localeCompare(b.code || '', 'ka', { numeric: true }));
   if (rtype === 'log') S.log.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  if (rtype === 'tpl') S.tpl.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ka'));
   return { ok: true };
+}
+// ფორმაში გაფრთხილება: ჩანაწერი სხვამ შეცვალა. მომხმარებელი თავად ირჩევს
+function conflictBox(reopen, overwrite) {
+  const old = $('#cfBox'); if (old) old.remove();
+  $('#modal .mb').insertAdjacentHTML('afterbegin', '<div class="msg err" id="cfBox" role="alert"><p style="margin:0 0 8px"><b>არ შენახულა:</b> სანამ ეს ფორმა ღია იყო, იგივე ჩანაწერი სხვამ შეცვალა.</p><div class="row"><button class="btn small" id="cfNew" type="button">ახალი ვერსიის ნახვა (ჩემი ცვლილება დაიკარგება)</button><button class="btn small danger" id="cfMine" type="button">ჩემის შენახვა ზემოდან</button></div></div>');
+  $('#cfNew').onclick = reopen; $('#cfMine').onclick = () => { $('#cfBox').remove(); overwrite(); };
+  $('#modal').scrollTop = 0;
 }
 function eqView(id) {
   const e = EQ(id); if (!e) return;
@@ -647,6 +693,91 @@ function eqView(id) {
       logs.map(l => '<tr>' + td(fmtD(l.date)) + td(chip(LSTAT[stateOf(l)], LCLS[stateOf(l)])) + td(chip(KINDS[l.kind] || '—', l.kind === 'unplanned' ? 'c-bad' : 'c-p')) + td(esc(l.work)) + td(esc(partsTxt(l) || '—')) + td(esc(l.cause || '—')) + td(esc(money(logCost(l))), 'n') + '</tr>'), 'ჩანაწერები არ არის');
   }
   modal(e.code + ' · ' + e.name, body, (can('log.create') ? '<button class="btn primary" data-act="logNewFor" data-id="' + esc(id) + '" type="button">+ ჩანაწერი</button>' : '') + '<button class="btn" data-act="mclose" type="button">დახურვა</button>');
+  $('#modal .mb').insertAdjacentHTML('beforeend', '<div id="rdHist"></div>');
+  sb.from('records').select('data').eq('rtype', 'read').eq('data->>eq', id).order('updated_at', { ascending: false }).limit(10).then(r => {
+    const box = $('#rdHist'); if (!box || r.error || !r.data.length) return;
+    box.innerHTML = tbl('ბოლო შეყვანილი ჩვენებები', [['დრო'], ['ჩვენება', 'n'], ['მატება', 'n'], ['ვინ']], r.data.map(x => x.data).map(x => '<tr>' + td(esc(fmtDT(x.at))) + tdn(x.value) + (num(x.prev) ? tdn(num(x.value) - num(x.prev)) : td('—', 'n')) + td(esc(x.by || '—')) + '</tr>'));
+  });
+}
+
+/* ---------- ჩვენების სწრაფი შეყვანა ---------- */
+const rdBox = e => { const c = curReading(e); return '<div class="rdrow" data-id="' + esc(e.id) + '"><div><b>' + esc(e.code) + '</b> ' + esc(e.name || '') + '<br><span class="note">ახლა: ' + (c ? esc(fmtN(c) + ' ' + unitOf(e)) : 'შეყვანილი არ არის') + '</span></div><div class="rdin"><input type="number" inputmode="decimal" min="0" step="any" class="rd-v" aria-label="ახალი ჩვენება: ' + esc(e.code) + '" placeholder="ახალი (' + unitOf(e) + ')" value="' + esc(S.rd[e.id] || '') + '"><button class="btn primary" data-act="rdSave" type="button">შენახვა</button></div></div>'; };
+VIEWS.reads = {
+  html() {
+    const cats = Array.from(new Set(S.eq.map(e => e.category).filter(Boolean))).sort();
+    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px;max-width:760px"><h2>ჩვენების შეყვანა</h2><p class="note">ჩაწერეთ, რას აჩვენებს სპიდომეტრი (კმ) ან მოტოსაათის მრიცხველი, და დააჭირეთ „შენახვას“.</p>'
+      + '<div class="grid">' + fld('ძიება (კოდი, დასახელება, ნომერი)', fIn('reads', 'q', 'მაგ: AB-123')) + fld('კატეგორია', fSel('reads', 'cat', opt('', 'ყველა', S.f.reads.cat) + cats.map(c => opt(c, c, S.f.reads.cat)).join(''))) + '</div><div id="res"></div></div>';
+  },
+  res() {
+    const f = S.f.reads, q = f.q.toLowerCase();
+    const rows = S.eq.filter(e => e.status !== 'retired' && (!f.cat || e.category === f.cat) && (!q || [e.code, e.name, e.plate].join(' ').toLowerCase().indexOf(q) >= 0));
+    const no = rows.filter(e => !curReading(e)).length;
+    return '<p class="fdesc">ნაჩვენებია ' + rows.length + ' ერთეული' + (no ? ' · ჩვენება არ აქვს ' + no + '-ს' : '') + '</p><div class="rdlist">' + (rows.map(rdBox).join('') || '<div class="empty">ტექნიკა არ არის</div>') + '</div>';
+  }
+};
+async function rdSave(row) {
+  const id = row.dataset.id, e = EQ(id), inp = $('.rd-v', row), btn = $('button', row), v = num(inp.value);
+  if (!e) return; if (!inp.value.trim() || v <= 0) { inp.focus(); return toast('ჩაწერეთ ჩვენება.'); }
+  btn.disabled = true;
+  const call = ok => run(sb.rpc('reading_add', { p_eq: id, p_value: v, p_confirm: ok }));
+  let r = await call(false);
+  if (r.ok && r.data.status === 'confirm') {
+    const cur = num(r.data.cur);
+    if (!confirm(readingWarn(e, v, cur) || 'რიცხვი უჩვეულოა. ნამდვილად სწორია?')) { btn.disabled = false; inp.focus(); return; }
+    r = await call(true);
+  }
+  btn.disabled = false;
+  if (!r.ok) return;
+  const i = S.eq.findIndex(x => x.id === id); if (i >= 0) S.eq[i] = r.data.data; S.ver['eq:' + id] = r.data.updated_at; S.sig = ''; delete S.rd[id];
+  toast('შენახულია: ' + e.code + ' — ' + fmtN(v) + ' ' + unitOf(e));
+  if (!$('#modal').hidden) { closeModal(); drawRes(); } else if (row.isConnected) row.outerHTML = rdBox(EQ(id));
+}
+
+/* ---------- გეგმის შაბლონები ---------- */
+const tplItemsTxt = t => (t.items || []).map(p => p.name + ' (' + [num(p.days) ? p.days + ' დღე' : '', num(p.units) ? fmtN(p.units) + ' კმ / მ/სთ' : ''].filter(Boolean).join(' / ') + ')').join('; ');
+function tplList() {
+  const rows = S.tpl.map(t => '<tr>' + td('<b>' + esc(t.name) + '</b>') + td(esc(tplItemsTxt(t))) + '<td><div class="row"><button class="btn small primary" data-act="tplApply" data-id="' + esc(t.id) + '" type="button">ტექნიკაზე მიბმა</button><button class="btn small" data-act="tplEdit" data-id="' + esc(t.id) + '" type="button">შეცვლა</button><button class="btn small danger" data-act="tplDel" data-id="' + esc(t.id) + '" type="button">წაშლა</button></div></td></tr>');
+  modal('გეგმის შაბლონები', '<p class="note">შაბლონი არის შემოწმებების მზა სია. ერთხელ შექმნით და ბევრ ტექნიკას ერთად მიაბამთ. შაბლონის შეცვლა უკვე მიბმულ გეგმებს არ ცვლის.</p>' + tbl('', [['შაბლონი'], ['პუნქტები'], ['მოქმედება']], rows, 'შაბლონები ჯერ არ არის'),
+    '<button class="btn" data-act="mclose" type="button">დახურვა</button><button class="btn primary" data-act="tplNew" type="button">+ ახალი შაბლონი</button>');
+}
+const tplRow = p => { p = p || { id: uid() }; return '<div class="rrow" data-pid="' + esc(p.id) + '"><label class="field wide"><span>რა უნდა გაკეთდეს</span><input class="p-n" value="' + esc(p.name || '') + '" maxlength="80" placeholder="მაგ: ზეთის შეცვლა"></label><label class="field"><span>ყოველ (დღე)</span><input class="p-d" type="number" min="0" value="' + esc(p.days || '') + '"></label><label class="field"><span>ყოველ (კმ / მ/სთ)</span><input class="p-u" type="number" min="0" value="' + esc(p.units || '') + '"></label><button class="btn small danger" type="button" data-act="rmrow">წაშლა</button></div>'; };
+function tplForm(t) {
+  const isNew = !t; t = t || { id: uid(), name: '', items: [] }; let ver = verOf('tpl', t.id);
+  modal(isNew ? 'ახალი შაბლონი' : 'შაბლონის შეცვლა', fld('შაბლონის სახელი *', '<input id="tp_name" maxlength="80" placeholder="მაგ: თვითმცლელი" value="' + esc(t.name) + '">')
+    + '<p class="note">მიუთითეთ დღეები, კმ / მოტოსაათი ან ორივე. ინტერვალები აიღეთ ტექნიკის მწარმოებლის სახელმძღვანელოდან.</p><div id="tplRows" style="display:flex;flex-direction:column;gap:8px">' + (t.items.length ? t.items : [null]).map(tplRow).join('') + '</div><button class="btn small" type="button" data-act="addTpl" style="align-self:flex-start">+ პუნქტი</button>',
+    '<button class="btn" data-act="tplList" type="button">უკან</button><button class="btn primary" id="tpSave" type="button">შენახვა</button>');
+  const save = async () => {
+    const name = val('tp_name'); if (!name) return toast('დაარქვით შაბლონს სახელი.');
+    const all = $$('#tplRows .rrow').map(r => ({ id: r.dataset.pid, name: $('.p-n', r).value.trim(), days: $('.p-d', r).value.trim(), units: $('.p-u', r).value.trim() })).filter(p => p.name || num(p.days) || num(p.units));
+    if (!all.length) return toast('დაამატეთ მინიმუმ ერთი პუნქტი.');
+    if (all.some(p => !p.name || !(num(p.days) > 0 || num(p.units) > 0) || num(p.days) < 0 || num(p.units) < 0)) return toast('ყველა პუნქტს სჭირდება დასახელება და ინტერვალი.');
+    if (all.length > 50) return toast('ერთ შაბლონში მაქსიმუმ 50 პუნქტია.');
+    $('#tpSave').disabled = true;
+    const r = await saveRec('tpl', { id: t.id, name, items: all }, isNew, ver);
+    if (r.ok) { toast('შენახულია'); tplList(); } else { $('#tpSave').disabled = false; if (r.conflict) conflictBox(() => tplForm(S.tpl.find(x => x.id === t.id)), () => { ver = verOf('tpl', t.id); save(); }); }
+  };
+  $('#tpSave').onclick = save;
+}
+function tplApply(t) {
+  const cats = Array.from(new Set(S.eq.map(e => e.category).filter(Boolean))).sort();
+  const list = S.eq.filter(e => e.status !== 'retired' && e.status !== 'writeoff');
+  modal('მიბმა: ' + t.name, '<p class="note">' + esc(tplItemsTxt(t)) + '</p><div class="grid">' + fld('კატეგორია', '<select id="ta_cat">' + opt('', 'ყველა', '') + cats.map(c => opt(c, c, '')).join('') + '</select>') + fld('ვადების ათვლა ამ თარიღიდან', '<input id="ta_d" type="date" value="' + today() + '">') + '</div>'
+    + '<p class="note">გარბენი აითვლება ტექნიკის ახლანდელი ჩვენებიდან. თუ ჩვენება ჯერ არ აქვს, აითვლება პირველი შეყვანილი რიცხვიდან. თუ ტექნიკას იმავე სახელის პუნქტი უკვე აქვს, ის არ შეიცვლება.</p>'
+    + '<div class="xl-bar"><b id="ta_n"></b><button class="btn small" id="ta_all" type="button">ყველას მონიშვნა</button><button class="btn small" id="ta_none" type="button">მოხსნა</button></div><div class="xl-list" style="max-height:300px">' + list.map(e => '<label class="chk ta-i" data-c="' + esc(e.category || '') + '"><input type="checkbox" class="ta-e" value="' + esc(e.id) + '"> ' + esc(e.code + ' · ' + (e.name || '')) + '</label>').join('') + '</div>',
+    '<button class="btn" data-act="tplList" type="button">უკან</button><button class="btn primary" id="taGo" type="button">მიბმა</button>');
+  const cnt = () => { const n = $$('.ta-e:checked').length; $('#ta_n').textContent = 'მონიშნულია ' + n; $('#taGo').disabled = !n; };
+  // კატეგორიის შეცვლისას მონიშვნა იხსნება, რომ დამალული ტექნიკა შემთხვევით არ მიებას
+  $('#ta_cat').onchange = () => { const c = val('ta_cat'); $$('.ta-i').forEach(l => { l.hidden = !!c && l.dataset.c !== c; $('.ta-e', l).checked = false; }); cnt(); };
+  const all = on => { $$('.ta-i').forEach(l => { if (!l.hidden) $('.ta-e', l).checked = on; }); cnt(); };
+  $('#ta_all').onclick = () => all(true); $('#ta_none').onclick = () => all(false); $('.xl-list').addEventListener('change', cnt); cnt();
+  $('#taGo').onclick = async () => {
+    if (!val('ta_d')) return toast('მიუთითეთ თარიღი.');
+    $('#taGo').disabled = true;
+    const r = await run(sb.rpc('plan_apply', { p_items: t.items, p_eq: $$('.ta-e:checked').map(x => x.value), p_start: val('ta_d') }));
+    if (!r.ok) { $('#taGo').disabled = false; return; }
+    closeModal(); toast('მიება ' + r.data.eq + ' ტექნიკას' + (r.data.skipped ? ' · უკვე ჰქონდა: ' + r.data.skipped + ' პუნქტი' : ''));
+    try { await loadAll(); } catch (e) { toast(errText(e)); } renderTab();
+  };
 }
 
 /* ---------- გეგმიური შემოწმებები ---------- */
@@ -666,7 +797,7 @@ function planRowsData() {
 }
 VIEWS.plans = {
   html() {
-    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>გეგმიური შემოწმებები</h2>' + exportBar() + '</div>'
+    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>გეგმიური შემოწმებები</h2><div class="row">' + exportBar() + (can('plans.manage') ? '<button class="btn primary small" data-act="tplList" type="button">შაბლონები</button>' : '') + '</div></div>'
       + '<p class="note">ვადები ითვლება ბოლო გეგმიური ჩანაწერიდან (ან პუნქტის დაწყების თარიღიდან). ახლოვდება = 14 დღე ან ინტერვალის 10% დარჩა.</p>'
       + '<div class="grid">' + fld('ძიება', fIn('plans', 'q', 'ტექნიკა ან პუნქტი')) + fld('ტექნიკა', fSel('plans', 'eq', eqOptions(S.f.plans.eq, true)))
       + fld('სტატუსი', fSel('plans', 'st', opt('', 'ყველა', S.f.plans.st) + [['over', 'ვადაგასული'], ['soon', 'ახლოვდება'], ['ok', 'წესრიგშია'], ['none', 'მონაცემი არ არის']].map(a => opt(a[0], a[1], S.f.plans.st)).join(''))) + '</div><div id="res"></div></div>';
@@ -677,7 +808,7 @@ VIEWS.plans = {
     const body = rows.map(r => '<tr>' + td('<b>' + esc(r.e.code) + '</b> ' + esc(r.e.name)) + td(esc(r.pl.name)) + td(esc([num(r.pl.days) ? r.pl.days + ' დღე' : '', num(r.pl.units) ? fmtN(r.pl.units) + ' ' + unitOf(r.e) : ''].filter(Boolean).join(' / ')))
       + td(esc(r.i.last ? fmtD(r.i.last.date) + (r.i.last.reading ? ' · ' + fmtN(r.i.last.reading) + ' ' + unitOf(r.e) : '') : '—')) + td(esc(remTxt(r.e, r.pl, r.i))) + td(chip(PSTATE[r.i.state][0], PSTATE[r.i.state][1]))
       + '<td class="noex">' + (can('log.create') ? '<button class="btn small" data-act="logPlan" data-eq="' + esc(r.e.id) + '" data-pl="' + esc(r.pl.id) + '" type="button">დაფიქსირება</button>' : '') + '</td></tr>');
-    return '<p class="fdesc">ნაჩვენებია ' + rows.length + ' პუნქტი' + (desc.length ? ' · ფილტრები: ' + esc(desc.join('; ')) : '') + '</p>' + tbl('გეგმიური შემოწმებები', [['ტექნიკა'], ['პუნქტი'], ['ინტერვალი'], ['ბოლოს შესრულდა'], ['შემდეგი ვადა'], ['სტატუსი'], ['მოქმედება', 'noex']], body, 'გეგმიური პუნქტები არ არის. დაამატეთ ისინი ტექნიკის რედაქტირებისას.');
+    return '<p class="fdesc">ნაჩვენებია ' + rows.length + ' პუნქტი' + (desc.length ? ' · ფილტრები: ' + esc(desc.join('; ')) : '') + '</p>' + tbl('გეგმიური შემოწმებები', [['ტექნიკა'], ['პუნქტი'], ['ინტერვალი'], ['ბოლოს შესრულდა'], ['შემდეგი ვადა'], ['სტატუსი'], ['მოქმედება', 'noex']], body, 'გეგმიური პუნქტები არ არის. გამოიყენეთ „შაბლონები“ ან დაამატეთ ტექნიკის რედაქტირებისას.');
   }
 };
 
@@ -725,7 +856,7 @@ function partRow(p) {
 function logForm(l, pre) {
   if (!S.eq.length) return toast('ჯერ დაამატეთ ტექნიკა.');
   l = l || Object.assign({ id: uid(), date: today(), kind: 'unplanned', wt: 'repair', status: 'open', parts: [] }, pre || {});
-  const isNew = !S.log.some(x => x.id === l.id);
+  const isNew = !S.log.some(x => x.id === l.id); let ver = verOf('log', l.id);
   const f = (id, label, v, type, extra) => fld(label, '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '>');
   const body = '<div class="grid">' + fld('ტექნიკა *', '<select id="lf_eq">' + (l.eq ? '' : opt('', '— აირჩიეთ —', '')) + eqOptions(l.eq, false) + '</select>') + f('lf_date', 'თარიღი *', l.date, 'date')
     + fld('მდგომარეობა', '<select id="lf_st">' + Object.keys(LSTAT).map(k => opt(k, LSTAT[k], stateOf(l))).join('') + '</select>')
@@ -741,21 +872,33 @@ function logForm(l, pre) {
     + fld('შენიშვნა', '<textarea id="lf_notes">' + esc(l.notes || '') + '</textarea>');
   modal(isNew ? 'ჩანაწერის დამატება' : 'ჩანაწერის შეცვლა', body, '<button class="btn" data-act="mclose" type="button">გაუქმება</button><button class="btn primary" id="logSave" type="button">შენახვა</button>');
   fillPlanSel(l.planId);
-  $('#logSave').onclick = () => saveLog(l, isNew);
+  const fresh = () => S.log.find(x => x.id === l.id);
+  const save = () => saveLog(l, isNew, ver, () => conflictBox(() => logForm(fresh()), () => { l = fresh(); ver = verOf('log', l.id); save(); }));
+  $('#logSave').onclick = save;
 }
 function fillPlanSel(sel) {
   const s = $('#lf_plan'); if (!s) return; const e = EQ($('#lf_eq').value);
   s.innerHTML = opt('', '—', sel || '') + ((e && e.plans) || []).map(p => opt(p.id, p.name, sel)).join('');
 }
-async function saveLog(l, isNew) {
+async function saveLog(l, isNew, ver, onConflict) {
   const eq = val('lf_eq'), work = val('lf_work');
   if (val('lf_st') !== 'sched' && val('lf_date') > today()) return toast('მომავალი თარიღით სამუშაო მხოლოდ „დაგეგმილი“ შეიძლება იყოს.');
   if (!eq) return toast('აირჩიეთ ტექნიკა.'); if (!val('lf_date')) return toast('მიუთითეთ თარიღი.'); if (!work) return toast('აღწერეთ შესრულებული სამუშაო.');
+  const rv = num(val('lf_read')), changed = isNew || rv !== num(l.reading) || eq !== l.eq;
+  if (rv < 0) return toast('ჩვენება უარყოფითი ვერ იქნება.');
+  if (rv && changed) {
+    const e = EQ(eq), others = S.log.filter(x => x.eq === eq && x.id !== l.id && num(x.reading)), d = val('lf_date');
+    const cur = Math.max(num(e && e.reading), 0, ...others.map(x => num(x.reading)));
+    const before = Math.max(0, ...others.filter(x => (x.date || '') < d).map(x => num(x.reading)));
+    let w = readingWarn(e, rv, cur);
+    if (!w && before && rv < before) w = 'ჩვენება (' + fmtN(rv) + ') ნაკლებია უფრო ადრინდელ ჩანაწერზე (' + fmtN(before) + '). რიცხვი ნამდვილად სწორია?';
+    if (w && !confirm(w)) return;
+  }
   const parts = $$('#partRows .rrow').map(r => ({ n: $('.q-n', r).value.trim(), q: num($('.q-q', r).value) || 1, c: num($('.q-c', r).value) })).filter(p => p.n);
   const o = Object.assign({}, l, { eq, status: val('lf_st'), date: val('lf_date'), kind: val('lf_kind'), planId: val('lf_kind') === 'planned' ? val('lf_plan') : '', wt: val('lf_wt'), system: val('lf_sys'), work, parts, cause: val('lf_cause'), causeNote: val('lf_cn'), reading: val('lf_read') === '' ? '' : num(val('lf_read')), downtime: num(val('lf_down')), labor: num(val('lf_labor')), performer: val('lf_perf'), notes: val('lf_notes') });
   $('#logSave').disabled = true;
-  const r = await saveRec('log', o, isNew);
-  if (r.ok) { closeModal(); toast('შენახულია — ' + LSTAT[o.status]); renderAfterData(); } else $('#logSave').disabled = false;
+  const r = await saveRec('log', o, isNew, ver);
+  if (r.ok) { closeModal(); toast('შენახულია — ' + LSTAT[o.status]); renderAfterData(); } else { $('#logSave').disabled = false; if (r.conflict) onConflict(); }
 }
 function renderAfterData() { if (S.tab && VIEWS[S.tab]) { drawRes(); } }
 
@@ -797,10 +940,10 @@ VIEWS.stats = {
 /* ---------- წაშლილები ---------- */
 VIEWS.trash = {
   html() {
-    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>წაშლილები (აღდგენა)</h2>' + (can('trash.purge') ? '<button class="btn small danger" data-act="purgeAll" type="button">ნაგვის გასუფთავება</button>' : '') + '</div><p class="note">წაშლილი ტექნიკა და ჩანაწერები აქ ინახება (ბოლო 100) და შეგიძლიათ აღადგინოთ. ტექნიკის აღდგენისას მისი ჩანაწერებიც ბრუნდება.</p><div id="res"></div></div>';
+    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>წაშლილები (აღდგენა)</h2>' + (can('trash.purge') ? '<button class="btn small danger" data-act="purgeAll" type="button">ნაგვის გასუფთავება</button>' : '') + '</div><p class="note">წაშლილი ტექნიკა, ჩანაწერები, კონტრაქტორები და შაბლონები აქ ინახება (ბოლო 100) და შეგიძლიათ აღადგინოთ. ტექნიკის აღდგენისას მისი ჩანაწერებიც ბრუნდება.</p><div id="res"></div></div>';
   },
   res() {
-    const body = S.trash.map(t => '<tr>' + td(esc(fmtDT(t.at))) + td(chip(t.kind === 'eq' ? 'ტექნიკა' : 'ჩანაწერი', t.kind === 'eq' ? 'c-p' : 'c-n')) + td(esc(t.label || '—')) + td(esc(t.kind === 'eq' ? (t.logs || []).length + ' ჩანაწერი' : '—')) + td(esc(t.by || '—'))
+    const body = S.trash.map(t => '<tr>' + td(esc(fmtDT(t.at))) + td(chip({ eq: 'ტექნიკა', contractor: 'კონტრაქტორი', tpl: 'შაბლონი' }[t.kind] || 'ჩანაწერი', t.kind === 'eq' ? 'c-p' : 'c-n')) + td(esc(t.label || '—')) + td(esc(t.kind === 'eq' ? (t.logs || []).length + ' ჩანაწერი' : '—')) + td(esc(t.by || '—'))
       + '<td class="noex"><div class="row"><button class="btn small primary" data-act="restore" data-id="' + esc(t.__rid) + '" type="button">აღდგენა</button>' + (can('trash.purge') ? '<button class="btn small danger" data-act="purge" data-id="' + esc(t.__rid) + '" type="button">სამუდამოდ წაშლა</button>' : '') + '</div></td></tr>');
     return tbl('', [['წაიშალა'], ['ტიპი'], ['დასახელება'], ['შიგთავსი'], ['ვინ წაშალა'], ['მოქმედება', 'noex']], body, 'ნაგავი ცარიელია');
   }
@@ -828,7 +971,7 @@ VIEWS.contractors = {
   }
 };
 function coForm(c) {
-  const isNew = !c; c = c || {};
+  const isNew = !c; c = c || {}; let ver = c.updated_at;
   const f = (id, label, v, type, extra) => fld(label, '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '>');
   modal(isNew ? 'კონტრაქტორის დამატება' : 'კონტრაქტორის შეცვლა',
     '<div class="grid">' + f('co_name', 'დასახელება *', c.name, 'text', 'maxlength="160"') + f('co_service', 'საქმიანობა / მომსახურება', c.service, 'text', 'maxlength="160"')
@@ -838,7 +981,7 @@ function coForm(c) {
     + '<p class="note">GPS კოორდინატები არჩევითია: Google Maps-ში წერტილზე მარჯვენა ღილაკით დააკოპირეთ ორი რიცხვი.</p>'
     + fld('შენიშვნა', '<textarea id="co_notes" maxlength="2000">' + esc(c.notes || '') + '</textarea>'),
     '<button class="btn" data-act="mclose" type="button">გაუქმება</button><button class="btn primary" id="coSave" type="button">შენახვა</button>');
-  $('#coSave').onclick = async () => {
+  const save = async () => {
     const name = val('co_name'); if (!name) return toast('მიუთითეთ დასახელება');
     const nn = id => { const v = val(id).replace(',', '.'); return v === '' ? null : Number(v); };
     const lat = nn('co_lat'), lng = nn('co_lng');
@@ -846,10 +989,17 @@ function coForm(c) {
     if ((lat != null && !(lat >= -90 && lat <= 90)) || (lng != null && !(lng >= -180 && lng <= 180))) return toast('კოორდინატები არასწორია');
     const o = { name, service: val('co_service') || null, contact_person: val('co_person') || null, phone: val('co_phone') || null, email: val('co_email') || null, address: val('co_addr') || null, lat, lng, notes: val('co_notes') || null };
     $('#coSave').disabled = true;
-    const r = await run(isNew ? sb.from('contractors').insert(Object.assign({ company_id: S.company.id }, o)) : sb.from('contractors').update(o).eq('id', c.id).select('id'), 'შენახულია');
-    if (r.ok && !isNew && (!r.data || !r.data.length)) { toast('შენახვა ვერ მოხერხდა (უფლება ან ჩანაწერი აღარ არსებობს).'); $('#coSave').disabled = false; return; }
-    if (r.ok) { closeModal(); S.contractors = await fetchContractors(); S.sig = ''; drawRes(); } else $('#coSave').disabled = false;
+    const r = await run(isNew ? sb.from('contractors').insert(Object.assign({ company_id: S.company.id }, o)) : sb.from('contractors').update(o).eq('id', c.id).eq('updated_at', ver).select('id'));
+    if (r.ok && !isNew && (!r.data || !r.data.length)) {
+      $('#coSave').disabled = false;
+      try { S.contractors = await fetchContractors(); S.sig = ''; } catch (e) { return toast(errText(e)); }
+      const n = S.contractors.find(x => x.id === c.id);
+      if (n && n.updated_at !== ver) return conflictBox(() => { drawRes(); coForm(n); }, () => { ver = n.updated_at; save(); });
+      return toast('შენახვა ვერ მოხერხდა (უფლება ან ჩანაწერი აღარ არსებობს).');
+    }
+    if (r.ok) { toast('შენახულია'); closeModal(); S.contractors = await fetchContractors(); S.sig = ''; drawRes(); } else $('#coSave').disabled = false;
   };
+  $('#coSave').onclick = save;
 }
 
 /* ---------- ავტოტრანსპორტის რეესტრი (მოდული „fleetreg“, ჩაირთვება მხოლოდ კონკრეტულ კომპანიაზე) ---------- */
@@ -970,7 +1120,7 @@ function regPreview(fname_, res) {
       const r = await run(sb.from('records').insert(ins.slice(i, i + 100).map(o => ({ company_id: S.company.id, rtype: 'eq', rid: o.id, data: o }))));
       ok = r.ok;
     }
-    for (let i = 0; i < ups.length && ok; i++) { const r = await saveRec('eq', ups[i], false); ok = r.ok; }
+    for (let i = 0; i < ups.length && ok; i++) { const r = await saveRec('eq', ups[i], false, verOf('eq', ups[i].id)); ok = r.ok; if (r.conflict) toast('„' + ups[i].code + '“ ამასობაში სხვამ შეცვალა — გაიმეორეთ ჩატვირთვა.'); }
     if (ok) { try { S.eq = await fetchAll('eq'); } catch (e) { /* განახლდება შემდეგ ჩატვირთვაზე */ } S.eq.sort((a, b) => (a.code || '').localeCompare(b.code || '', 'ka', { numeric: true })); S.sig = ''; closeModal(); toast('ჩაიტვირთა: ახალი ' + ins.length + (ups.length ? ', განახლდა ' + ups.length : '')); renderTab(); }
     else $('#rgGo').disabled = false;
   };
@@ -1247,15 +1397,17 @@ function exPrint() {
   w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch (e) {} }, 400);
 }
 async function doBackup() {
-  const data = { app: 'FleetSaaS', version: 1, company: S.company.name, exportedAt: new Date().toISOString(), eq: S.eq, log: S.log };
+  let read = [];
+  try { await loadAll(); read = await fetchAll('read'); } catch (e) { return toast('ასლი ვერ შეიქმნა: ' + errText(e)); }
+  const data = { app: 'FleetSaaS', version: 2, company: S.company.name, exportedAt: new Date().toISOString(), eq: S.eq, log: S.log, contractors: S.contractors, tpl: S.tpl, read };
   dl(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), 'fleet-backup-' + today() + '.json');
 }
 async function doRestore(file) {
   let d; try { d = JSON.parse(await file.text()); } catch (e) { return toast('ფაილი ვერ წაიკითხა — არასწორი JSON.'); }
   if (!d || d.app !== 'FleetSaaS') return toast('ეს არ არის FleetSaaS-ის ასლის ფაილი.');
-  confirmModal('ჩაიტვირთება ' + (d.eq || []).length + ' ტექნიკა და ' + (d.log || []).length + ' ჩანაწერი. არსებული ჩანაწერები იგივე ID-ით განახლდება, არაფერი წაიშლება. გავაგრძელოთ?', 'ჩატვირთვა', async () => {
-    const r = await run(sb.rpc('backup_import', { p_data: { eq: d.eq || [], log: d.log || [] } }));
-    if (r.ok) { closeModal(); toast('ჩაიტვირთა: ' + r.data.eq + ' ტექნიკა, ' + r.data.log + ' ჩანაწერი'); await loadAll(); renderTab(); } else closeModal();
+  confirmModal('ჩაიტვირთება ' + (d.eq || []).length + ' ტექნიკა, ' + (d.log || []).length + ' ჩანაწერი' + ((d.contractors || []).length ? ', ' + d.contractors.length + ' კონტრაქტორი' : '') + '. არსებული ჩანაწერები იგივე ID-ით განახლდება, არაფერი წაიშლება. გავაგრძელოთ?', 'ჩატვირთვა', async () => {
+    const r = await run(sb.rpc('backup_import', { p_data: { eq: d.eq || [], log: d.log || [], contractors: d.contractors || [], tpl: d.tpl || [], read: d.read || [] } }));
+    if (r.ok) { closeModal(); toast('ჩაიტვირთა: ' + r.data.eq + ' ტექნიკა, ' + r.data.log + ' ჩანაწერი' + (r.data.contractors ? ', ' + r.data.contractors + ' კონტრაქტორი' : '')); await loadAll(); renderTab(); } else closeModal();
   });
 }
 
@@ -1284,9 +1436,14 @@ const ACT = {
   restore: async t => { const r = await run(sb.rpc('rec_restore', { p_trash: t.dataset.id }), 'აღდგენილია'); if (r.ok) { await loadAll(); renderTabs(); drawRes(); } },
   purge: t => confirmModal('ჩანაწერი სამუდამოდ წაიშლება და აღარ აღდგება.', 'სამუდამოდ წაშლა', async () => { const r = await run(sb.rpc('rec_purge', { p_trash: t.dataset.id }), 'წაიშალა'); closeModal(); if (r.ok) { await loadAll(); drawRes(); } }, true),
   purgeAll: () => confirmModal('ნაგავი მთლიანად გასუფთავდება და აღდგენა შეუძლებელი იქნება.', 'გასუფთავება', async () => { const r = await run(sb.rpc('rec_purge', { p_trash: null }), 'გასუფთავდა'); closeModal(); if (r.ok) { await loadAll(); drawRes(); } }, true),
+  rdSave: t => rdSave(t.closest('.rdrow')),
+  rdOne: t => { const e = EQ(t.dataset.id); modal('ჩვენების შეყვანა', rdBox(e), ''); $('#modal .rd-v').focus(); },
+  tplList: () => tplList(), tplNew: () => tplForm(), tplEdit: t => tplForm(S.tpl.find(x => x.id === t.dataset.id)), tplApply: t => tplApply(S.tpl.find(x => x.id === t.dataset.id)),
+  addTpl: () => $('#tplRows').insertAdjacentHTML('beforeend', tplRow()),
+  tplDel: t => { const p = S.tpl.find(x => x.id === t.dataset.id); confirmModal('შაბლონი „' + p.name + '“ წაიშლება. უკვე მიბმული გეგმები დარჩება.', 'წაშლა', async () => { const r = await run(sb.rpc('rec_delete', { p_rtype: 'tpl', p_rid: p.id }), 'ნაგავში გადავიდა'); if (r.ok) await loadAll(); tplList(); }, true); },
   coNew: () => coForm(), coEdit: t => coForm(S.contractors.find(x => x.id === t.dataset.id)),
   coDel: t => { const c = S.contractors.find(x => x.id === t.dataset.id);
-    confirmModal('კონტრაქტორი „' + c.name + '“ სამუდამოდ წაიშლება.', 'წაშლა', async () => { const r = await run(sb.from('contractors').delete().eq('id', c.id), 'წაიშალა'); closeModal(); if (r.ok) { S.contractors = await fetchContractors(); S.sig = ''; drawRes(); } }, true); },
+    confirmModal('კონტრაქტორი „' + c.name + '“ წაიშლება. შეგიძლიათ აღადგინოთ „წაშლილებიდან“.', 'წაშლა', async () => { const r = await run(sb.rpc('rec_delete', { p_rtype: 'contractor', p_rid: c.id }), 'ნაგავში გადავიდა'); closeModal(); if (r.ok) { await loadAll(); drawRes(); } }, true); },
   invNew: () => invForm(),
   invCancel: t => confirmModal('მოწვევა გაუქმდება: ' + t.dataset.id, 'გაუქმება', async () => { const r = await run(sb.rpc('team_cancel_invite', { p_email: t.dataset.id }), 'გაუქმდა'); closeModal(); if (r.ok) { if (isSuper()) await loadAdmin(); else await loadTeam(); renderTab(); } }, true),
   uEdit: t => { if (isSuper()) { const u = S.adm.profiles.find(x => x.id === t.dataset.id); const c = S.adm.companies.find(x => x.id === u.company_id); userForm(u.id, c ? c.modules : ALL_MODS); } else userForm(t.dataset.id, S.company.modules); },
@@ -1320,6 +1477,8 @@ function onFilter(e) {
   const el = e.target.closest('[data-f]'); if (!el) return;
   const p = el.dataset.f.split('.'); S.f[p[0]][p[1]] = el.value; drawRes();
 }
+document.addEventListener('input', e => { if (e.target.matches('.rdrow .rd-v')) S.rd[e.target.closest('.rdrow').dataset.id] = e.target.value; });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.rdrow .rd-v')) { e.preventDefault(); rdSave(e.target.closest('.rdrow')); } });
 document.addEventListener('input', e => { if (e.target.matches('input[data-f]') && e.target.type !== 'date') onFilter(e); });
 document.addEventListener('change', e => {
   if (e.target.matches('[data-f]')) onFilter(e);
