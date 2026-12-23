@@ -202,7 +202,8 @@ const MODS = {
   trash:     { label: 'წაშლილები', acts: { restore: 'ნახვა და აღდგენა', purge: 'სამუდამოდ წაშლა' } },
   backup:    { label: 'ბაზის ასლი', acts: { use: 'ჩამოტვირთვა / ჩატვირთვა' } },
   contractors: { label: 'კონტრაქტორები', acts: { view: 'ნახვა', edit: 'დამატება / შეცვლა', delete: 'წაშლა' } },
-  fleetreg: { label: 'ავტოტრანსპორტის რეესტრი', acts: { view: 'რეესტრი და შეჯამება' } }
+  fleetreg: { label: 'ავტოტრანსპორტის რეესტრი', acts: { view: 'რეესტრი და შეჯამება' } },
+  fuel: { label: 'საწვავი', acts: { view: 'ნახვა და ანგარიში', add: 'ჩასხმის დამატება', edit: 'შეცვლა', delete: 'წაშლა', norms: 'ავზი და ნორმები' } }
 };
 const ALL_MODS = Object.keys(MODS);
 const SYSTEMS = ['ძრავი','გადაცემათა კოლოფი','ჰიდრავლიკა','ელექტროსისტემა','სამუხრუჭე სისტემა','საჭე / საკიდარი','ბორბლები / ტრაკები','გაგრილება','საწვავის სისტემა','კაბინა / კარკასი','ფილტრები / ზეთი','სხვა'];
@@ -218,7 +219,7 @@ const KINDS = { planned: 'გეგმიური', unplanned: 'არაგე
 const STATUSES = { active: 'მუშა', repair: 'რემონტში', idle: 'გაჩერებული', retired: 'ჩამოწერილი' };
 const CATS = ['ექსკავატორი','ბულდოზერი','ავტოამწე','თვითმცლელი','ნაგვისმზიდი','სატვირთო','მსუბუქი','ტრაქტორი','სპეცტექნიკა','სხვა'];
 const PSTATE = { over: ['ვადაგასული', 'c-bad', 3], soon: ['ახლოვდება', 'c-warn', 2], ok: ['წესრიგშია', 'c-ok', 1], none: ['—', 'c-n', 0] };
-const AUDIT = { 'eq.add':'ტექნიკა დაემატა','eq.edit':'ტექნიკა შეიცვალა','eq.delete':'ტექნიკა წაიშალა','eq.reading':'ჩვენება შევიდა','tpl.add':'შაბლონი დაემატა','tpl.edit':'შაბლონი შეიცვალა','tpl.delete':'შაბლონი წაიშალა','contractor.add':'კონტრაქტორი დაემატა','contractor.edit':'კონტრაქტორი შეიცვალა','contractor.delete':'კონტრაქტორი წაიშალა','log.add':'ჩანაწერი დაემატა','log.edit':'ჩანაწერი შეიცვალა','log.delete':'ჩანაწერი წაიშალა',
+const AUDIT = { 'fuel.add':'ჩასხმა დაემატა','fuel.edit':'ჩასხმა შეიცვალა','fuel.delete':'ჩასხმა წაიშალა','fuel.norm':'საწვავის ნორმა შეიცვალა','eq.add':'ტექნიკა დაემატა','eq.edit':'ტექნიკა შეიცვალა','eq.delete':'ტექნიკა წაიშალა','eq.reading':'ჩვენება შევიდა','tpl.add':'შაბლონი დაემატა','tpl.edit':'შაბლონი შეიცვალა','tpl.delete':'შაბლონი წაიშალა','contractor.add':'კონტრაქტორი დაემატა','contractor.edit':'კონტრაქტორი შეიცვალა','contractor.delete':'კონტრაქტორი წაიშალა','log.add':'ჩანაწერი დაემატა','log.edit':'ჩანაწერი შეიცვალა','log.delete':'ჩანაწერი წაიშალა',
   'check.add':'ჩეკ-ლისტი შეივსო','check.edit':'ჩეკ-ლისტი შეიცვალა','restore':'აღდგენა','trash.purge':'სამუდამოდ წაშლა','import':'ასლის ჩატვირთვა','user.invite':'მოწვევა','user.invite.cancel':'მოწვევა გაუქმდა',
   'user.perms':'უფლებები შეიცვალა','user.delete':'მომხმარებელი წაიშალა','company.register':'კომპანიის რეგისტრაცია','company.create':'კომპანია შეიქმნა','company.status':'კომპანიის სტატუსი / ფუნქციები' };
 
@@ -254,11 +255,11 @@ function errText(e) {
 /* ====================== მდგომარეობა ====================== */
 const S = {
   user: null, profile: null, company: null, mode: '', tab: '', ready: false, recovery: false, loading: false, sig: '',
-  eq: [], log: [], trash: [], contractors: [], tpl: [], ver: {}, rd: {},
+  eq: [], log: [], trash: [], contractors: [], tpl: [], fuel: [], ver: {}, rd: {}, fn: {},
   team: [], invites: [], audit: [],
   adm: { companies: [], profiles: [], invites: [], audit: [], tab: 'companies' },
   f: { fleet: { q: '', cat: '', st: '', age: '', plan: '', dept: '', own: '' }, plans: { q: '', eq: '', st: '' },
-       log: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, stats: { eq: '', from: '', to: '' }, contractors: { q: '' }, reads: { q: '', cat: '' }, sched: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, done: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' } },
+       log: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, stats: { eq: '', from: '', to: '' }, contractors: { q: '' }, fuel: { view: 'list', eq: '', driver: '', from: today().slice(0, 8) + '01', to: '', flag: '', q: '' }, reads: { q: '', cat: '' }, sched: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' }, done: { eq: '', kind: '', wt: '', sys: '', cause: '', from: '', to: '', q: '' } },
   authMode: 'in'
 };
 const sb = (window.supabase && CFG.URL.indexOf('YOUR-PROJECT') < 0)
@@ -286,6 +287,7 @@ function tabsFor() {
   if (can('plans.view')) t.push(['plans', 'გეგმიური შემოწმებები']);
   if (can('log.view')) t.push(['sched', 'დაგეგმილი სამუშაოები'], ['log', 'მიმდინარე სამუშაოები'], ['done', 'დასრულებული სამუშაოები']);
   if (can('stats.view')) t.push(['stats', 'სტატისტიკა']);
+  if (canAny(['fuel.view', 'fuel.add', 'fuel.norms'])) t.push(['fuel', 'საწვავი']);
   if (can('contractors.view')) t.push(['contractors', 'კონტრაქტორები']);
   if (can('trash.restore')) t.push(['trash', 'წაშლილები']);
   if (isOwner()) t.push(['team', 'თანამშრომლები']);
@@ -357,7 +359,7 @@ async function doOnboard() {
 function resetState() {
   delete STATUSES.writeoff; delete STATUSES.unclear;
   S.user = S.profile = S.company = null; S.ready = false; S.mode = ''; S.tab = '';
-  S.eq = []; S.log = []; S.trash = []; S.contractors = []; S.tpl = []; S.ver = {}; S.rd = {}; S.sig = ''; S.team = []; S.invites = []; S.audit = [];
+  S.eq = []; S.log = []; S.trash = []; S.contractors = []; S.tpl = []; S.fuel = []; S.ver = {}; S.rd = {}; S.fn = {}; S.f.fuel.eq = S.f.fuel.driver = ''; S.sig = ''; S.team = []; S.invites = []; S.audit = [];
   closeModal();
 }
 async function logout() { await sb.auth.signOut(); resetState(); show('auth'); }
@@ -409,15 +411,16 @@ async function fetchContractors() {
 }
 async function loadAll() {
   const jobs = [];
-  jobs.push(canAny(['equipment.view', 'equipment.reading', 'plans.view', 'log.view', 'log.create', 'stats.view']) ? fetchAll('eq') : Promise.resolve([]));
+  jobs.push(canAny(['equipment.view', 'equipment.reading', 'plans.view', 'log.view', 'log.create', 'stats.view', 'fuel.view', 'fuel.add', 'fuel.norms']) ? fetchAll('eq') : Promise.resolve([]));
   jobs.push(canAny(['log.view', 'plans.view', 'stats.view']) ? fetchAll('log') : Promise.resolve([]));
   jobs.push(can('trash.restore') ? fetchAll('trash') : Promise.resolve([]));
   jobs.push(can('contractors.view') ? fetchContractors() : Promise.resolve([]));
   jobs.push(canAny(['plans.view', 'plans.manage']) ? fetchAll('tpl') : Promise.resolve([]));
-  const [eq, log, trash, contractors, tpl] = await Promise.all(jobs);
-  const sig = JSON.stringify([eq, log, trash, contractors, tpl]);
+  jobs.push(can('fuel.view') ? fetchAll('fuel') : Promise.resolve([]));
+  const [eq, log, trash, contractors, tpl, fuel] = await Promise.all(jobs);
+  const sig = JSON.stringify([eq, log, trash, contractors, tpl, fuel]);
   const changed = sig !== S.sig; S.sig = sig;
-  S.eq = eq; S.log = log; S.trash = trash; S.contractors = contractors;
+  S.eq = eq; S.log = log; S.trash = trash; S.contractors = contractors; S.fuel = fuel;
   S.tpl = tpl.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ka'));
   S.contractors.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ka'));
   S.eq.sort((a, b) => (a.code || '').localeCompare(b.code || '', 'ka', { numeric: true }));
@@ -643,7 +646,7 @@ async function saveEq(e, isNew, ver, onConflict) {
   if (r.ok) { closeModal(); toast('შენახულია'); drawRes(); } else { $('#eqSave').disabled = false; if (r.conflict) onConflict(); }
 }
 // ვისაც მხოლოდ დამატება შეუძლია და ნახვა არა, მას ბაზა ახალ სტრიქონს უკან ვერ უბრუნებს
-const canSee = { eq: () => canAny(['equipment.view', 'equipment.reading', 'plans.view', 'log.view', 'log.create', 'stats.view']), log: () => canAny(['log.view', 'plans.view', 'stats.view']), tpl: () => true };
+const canSee = { eq: () => canAny(['equipment.view', 'equipment.reading', 'plans.view', 'log.view', 'log.create', 'stats.view', 'fuel.view', 'fuel.add', 'fuel.norms']), log: () => canAny(['log.view', 'plans.view', 'stats.view']), tpl: () => true };
 const verOf = (rtype, id) => S.ver[rtype + ':' + id];
 // ver — ვერსია, რომელიც ფორმის გახსნისას იყო. თუ ამასობაში სხვამ შეცვალა, არაფერი გადაეწერება და ბრუნდება { conflict: true }
 async function saveRec(rtype, obj, isNew, ver) {
@@ -692,6 +695,7 @@ function eqView(id) {
     body += tbl('ბოლო ჩანაწერები (' + S.log.filter(l => l.eq === id).length + ')', [['თარიღი'], ['მდგომარეობა'], ['სახეობა'], ['სამუშაო'], ['ნაწილები'], ['მიზეზი'], ['ხარჯი', 'n']],
       logs.map(l => '<tr>' + td(fmtD(l.date)) + td(chip(LSTAT[stateOf(l)], LCLS[stateOf(l)])) + td(chip(KINDS[l.kind] || '—', l.kind === 'unplanned' ? 'c-bad' : 'c-p')) + td(esc(l.work)) + td(esc(partsTxt(l) || '—')) + td(esc(l.cause || '—')) + td(esc(money(logCost(l))), 'n') + '</tr>'), 'ჩანაწერები არ არის');
   }
+  if (can('fuel.view')) body += fuelEqHtml(id);
   modal(e.code + ' · ' + e.name, body, (can('log.create') ? '<button class="btn primary" data-act="logNewFor" data-id="' + esc(id) + '" type="button">+ ჩანაწერი</button>' : '') + '<button class="btn" data-act="mclose" type="button">დახურვა</button>');
   $('#modal .mb').insertAdjacentHTML('beforeend', '<div id="rdHist"></div>');
   sb.from('records').select('data').eq('rtype', 'read').eq('data->>eq', id).order('updated_at', { ascending: false }).limit(10).then(r => {
@@ -940,10 +944,10 @@ VIEWS.stats = {
 /* ---------- წაშლილები ---------- */
 VIEWS.trash = {
   html() {
-    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>წაშლილები (აღდგენა)</h2>' + (can('trash.purge') ? '<button class="btn small danger" data-act="purgeAll" type="button">ნაგვის გასუფთავება</button>' : '') + '</div><p class="note">წაშლილი ტექნიკა, ჩანაწერები, კონტრაქტორები და შაბლონები აქ ინახება (ბოლო 100) და შეგიძლიათ აღადგინოთ. ტექნიკის აღდგენისას მისი ჩანაწერებიც ბრუნდება.</p><div id="res"></div></div>';
+    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>წაშლილები (აღდგენა)</h2>' + (can('trash.purge') ? '<button class="btn small danger" data-act="purgeAll" type="button">ნაგვის გასუფთავება</button>' : '') + '</div><p class="note">წაშლილი ტექნიკა, ჩანაწერები, ჩასხმები, კონტრაქტორები და შაბლონები აქ ინახება (ბოლო 100) და შეგიძლიათ აღადგინოთ. ტექნიკის აღდგენისას მისი ჩანაწერებიც ბრუნდება.</p><div id="res"></div></div>';
   },
   res() {
-    const body = S.trash.map(t => '<tr>' + td(esc(fmtDT(t.at))) + td(chip({ eq: 'ტექნიკა', contractor: 'კონტრაქტორი', tpl: 'შაბლონი' }[t.kind] || 'ჩანაწერი', t.kind === 'eq' ? 'c-p' : 'c-n')) + td(esc(t.label || '—')) + td(esc(t.kind === 'eq' ? (t.logs || []).length + ' ჩანაწერი' : '—')) + td(esc(t.by || '—'))
+    const body = S.trash.map(t => '<tr>' + td(esc(fmtDT(t.at))) + td(chip({ eq: 'ტექნიკა', contractor: 'კონტრაქტორი', tpl: 'შაბლონი', fuel: 'ჩასხმა' }[t.kind] || 'ჩანაწერი', t.kind === 'eq' ? 'c-p' : 'c-n')) + td(esc(t.label || '—')) + td(esc(t.kind === 'eq' ? ((t.logs || []).length + (t.fuels || []).length) + ' ჩანაწერი' : '—')) + td(esc(t.by || '—'))
       + '<td class="noex"><div class="row"><button class="btn small primary" data-act="restore" data-id="' + esc(t.__rid) + '" type="button">აღდგენა</button>' + (can('trash.purge') ? '<button class="btn small danger" data-act="purge" data-id="' + esc(t.__rid) + '" type="button">სამუდამოდ წაშლა</button>' : '') + '</div></td></tr>');
     return tbl('', [['წაიშალა'], ['ტიპი'], ['დასახელება'], ['შიგთავსი'], ['ვინ წაშალა'], ['მოქმედება', 'noex']], body, 'ნაგავი ცარიელია');
   }
@@ -1187,6 +1191,172 @@ VIEWS.fleetsum = {
   res() { return regSummary(); }
 };
 
+/* ---------- საწვავი (მოდული „fuel“) ---------- */
+const FUEL_TYPES = ['დიზელი','ბენზინი','გაზი'], FUEL_PAY = ['ბარათი','ტალონი','ნაღდი','გადარიცხვა'];
+const FUEL_TOL = 15; // რამდენი %-ით გადაჭარბებაზე გაფრთხილდეს
+const isWinter = d => ['12', '01', '02'].indexOf((d || '').slice(5, 7)) >= 0;
+const rateU = e => e && e.unit === 'mh' ? 'ლ/მსთ' : 'ლ/100 კმ';
+const normOf = (e, d) => (isWinter(d) && num(e.normW)) || num(e.norm);
+const fuelSort = (a, b) => (a.date || '').localeCompare(b.date || '') || (num(a.reading) && num(b.reading) ? num(a.reading) - num(b.reading) : 0) || (a.at || '').localeCompare(b.at || '');
+// ხარჯი ითვლება სავსე ავზიდან სავსე ავზამდე. აბრუნებს: ჩასხმის id → { seg, flags }
+function fuelCalc() {
+  const out = {}, by = {};
+  S.fuel.forEach(f => { (by[f.eq] = by[f.eq] || []).push(f); });
+  Object.keys(by).forEach(id => {
+    const e = EQ(id) || {}, days = {}; let start = null, acc = 0, top = 0;
+    by[id].forEach(f => { days[f.date] = (days[f.date] || 0) + 1; });
+    by[id].sort(fuelSort).forEach(f => {
+      const o = out[f.id] = { seg: null, flags: [] }, rd = num(f.reading);
+      acc += num(f.liters);
+      if (num(e.tank) && num(f.liters) > num(e.tank)) o.flags.push('ავზზე მეტია');
+      if (days[f.date] > 1) o.flags.push('იმავე დღეს განმეორდა');
+      if (rd && rd < top) o.flags.push('ჩვენება წინაზე ნაკლებია');
+      if (rd > top) top = rd;
+      if (f.full && rd) {
+        const dist = start ? rd - num(start.reading) : 0;
+        if (dist > 0) {
+          const k = e.unit === 'mh' ? 1 : 100, norm = normOf(e, f.date), rate = acc / dist * k;
+          o.seg = { eq: id, dist, liters: acc, rate, norm, exp: norm * dist / k };
+          if (norm && dist >= (e.unit === 'mh' ? 5 : 50) && rate > norm * (1 + FUEL_TOL / 100)) o.flags.push('ნორმაზე ' + Math.round((rate / norm - 1) * 100) + '%-ით მეტი');
+        }
+        start = f; acc = 0;
+      }
+    });
+  });
+  return out;
+}
+function fuelRows(calc) {
+  const f = S.f.fuel;
+  return S.fuel.filter(x => (!f.eq || x.eq === f.eq) && (!f.driver || x.driver === f.driver) && (!f.from || x.date >= f.from) && (!f.to || x.date <= f.to) && (!f.flag || f.view !== 'list' || calc[x.id].flags.length)).sort((a, b) => -fuelSort(a, b));
+}
+const fuelUniq = k => Array.from(new Set(S.fuel.map(x => x[k]).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ka'));
+function fuelViews() { const v = []; if (can('fuel.view')) v.push(['list', 'ჩასხმები'], ['report', 'ანგარიში']); if (can('fuel.norms')) v.push(['norms', 'ავზი და ნორმები']); return v; }
+VIEWS.fuel = {
+  html() {
+    const f = S.f.fuel, vs = fuelViews();
+    if (vs.length && !vs.some(v => v[0] === f.view)) f.view = vs[0][0];
+    const data = can('fuel.view') && f.view !== 'norms';
+    return '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="top"><h2>საწვავი</h2><div class="row">' + (data ? exportBar() : '') + (can('fuel.add') ? '<button class="btn primary" data-act="fuNew" type="button">+ ჩასხმა</button>' : '') + '</div></div>'
+      + (vs.length > 1 ? '<div class="tabs" style="align-self:flex-start">' + vs.map(v => '<button class="tab" type="button" data-act="fuView" data-v="' + v[0] + '" aria-selected="' + (f.view === v[0]) + '">' + v[1] + '</button>').join('') + '</div>' : '')
+      + (!vs.length ? '<p class="note">დააჭირეთ „+ ჩასხმას“ და შეავსეთ ქვითრის მიხედვით.</p>' : '')
+      + (data ? '<div class="grid">' + fld('ტექნიკა', fSel('fuel', 'eq', eqOptions(f.eq, true))) + fld('მძღოლი', fSel('fuel', 'driver', opt('', 'ყველა', f.driver) + fuelUniq('driver').map(d => opt(d, d, f.driver)).join('')))
+        + fld('თარიღიდან', fIn('fuel', 'from', '', 'date')) + fld('თარიღამდე', fIn('fuel', 'to', '', 'date')) + (f.view === 'list' ? fld('გაფრთხილება', fSel('fuel', 'flag', opt('', 'ყველა ჩანაწერი', f.flag) + opt('1', 'მხოლოდ გაფრთხილებით', f.flag))) : '') + '</div>' : '')
+      + (f.view === 'norms' && can('fuel.norms') ? '<p class="note">ნორმა: მანქანაზე ლიტრი 100 კმ-ზე, სპეცტექნიკაზე ლიტრი ერთ მოტოსაათზე. ზამთრის ნორმა მოქმედებს დეკემბერ–თებერვალში; თუ ცარიელია, ჩვეულებრივი ნორმა გამოიყენება.</p>' + '<div class="grid">' + fld('ძიება (კოდი, დასახელება, ნომერი)', fIn('fuel', 'q', '')) + '</div>' : '')
+      + '<div id="res" style="display:flex;flex-direction:column;gap:14px"></div></div>';
+  },
+  res() {
+    const v = S.f.fuel.view;
+    if (v === 'norms') return can('fuel.norms') ? fuelNorms() : '';
+    if (!can('fuel.view')) return '';
+    return v === 'report' ? fuelReport() : fuelList();
+  }
+};
+const fuelDesc = () => { const f = S.f.fuel; return [f.eq && 'ტექნიკა: ' + eqLabel(f.eq), f.driver && 'მძღოლი: ' + f.driver, f.from && 'დან: ' + fmtD(f.from), f.to && 'მდე: ' + fmtD(f.to)].filter(Boolean).join('; ') || 'ყველა მონაცემი'; };
+const rateTd = (r, e) => r ? td(esc(fmtN(r) + ' ' + rateU(e)), 'n', Math.round(r * 100) / 100) : td('—', 'n');
+function fuelList() {
+  const calc = fuelCalc(), list = f => f.reduce((a, x) => [a[0] + num(x.liters), a[1] + num(x.sum)], [0, 0]);
+  const S1 = S.f.fuel; const rows = fuelRows(calc), t = list(rows);
+  const body = rows.map(x => { const e = EQ(x.eq) || {}, c = calc[x.id];
+    return '<tr>' + td(fmtD(x.date)) + td(esc(eqLabel(x.eq))) + td(esc(x.driver || '—')) + td(esc(x.fuel || '—')) + tdn(x.liters) + tdn(x.price) + tdn(x.sum) + td(num(x.reading) ? esc(fmtN(x.reading) + ' ' + unitOf(e)) : '—', 'n', num(x.reading) || null) + td(x.full ? 'სავსე' : 'ნაწილობრივ')
+      + rateTd(c.seg && c.seg.rate, e) + td(c.flags.length ? c.flags.map(g => chip(g, 'c-bad')).join(' ') : '—') + td(esc([x.station, x.pay, x.receipt && '№ ' + x.receipt].filter(Boolean).join(', ') || '—'))
+      + '<td class="noex"><div class="row">' + (x.photo ? '<button class="btn small" data-act="fuPhoto" data-id="' + esc(x.id) + '" type="button">ქვითარი</button>' : '') + (can('fuel.edit') ? '<button class="btn small" data-act="fuEdit" data-id="' + esc(x.id) + '" type="button">შეცვლა</button>' : '')
+      + (can('fuel.delete') ? '<button class="btn small danger" data-act="fuDel" data-id="' + esc(x.id) + '" type="button">წაშლა</button>' : '') + '</div></td></tr>'; });
+  return '<p class="fdesc">' + rows.length + ' ჩასხმა · ' + esc(fmtN(t[0])) + ' ლ · ' + esc(money(t[1])) + ' · ' + esc(fuelDesc()) + (S1.flag ? '; მხოლოდ გაფრთხილებით' : '') + '</p>'
+    + tbl('ჩასხმები', [['თარიღი'], ['ტექნიკა'], ['მძღოლი'], ['საწვავი'], ['ლიტრი', 'n'], ['1 ლ ფასი', 'n'], ['თანხა (₾)', 'n'], ['ჩვენება', 'n'], ['ავზი'], ['საშუალო ხარჯი', 'n'], ['გაფრთხილება'], ['სადგური / გადახდა'], ['მოქმედება', 'noex']], body, 'ამ პერიოდში ჩასხმა ჩაწერილი არ არის');
+}
+function fuelReport() {
+  const calc = fuelCalc(), f = S.f.fuel, rows = fuelRows(calc), g = (keyf) => { const m = {}; rows.forEach(x => { const k = keyf(x); const o = m[k] = m[k] || { k, n: 0, l: 0, s: 0, segs: [], w: 0 }; o.n++; o.l += num(x.liters); o.s += num(x.sum); if (calc[x.id].seg) o.segs.push(calc[x.id].seg); if (calc[x.id].flags.length) o.w++; }); return Object.keys(m).map(k => m[k]); };
+  const sum = (a, k) => a.reduce((s, x) => s + x[k], 0);
+  const eqs = g(x => x.eq).sort((a, b) => b.l - a.l).map(o => { const e = EQ(o.k) || {}, dist = sum(o.segs, 'dist'), nl = o.segs.filter(s => s.norm), rate = dist ? sum(o.segs, 'liters') / dist * (e.unit === 'mh' ? 1 : 100) : 0, ex = nl.length ? sum(nl, 'liters') - sum(nl, 'exp') : null;
+    const nd = sum(nl, 'dist'), norm = nd ? sum(nl, 'exp') / nd * (e.unit === 'mh' ? 1 : 100) : 0;
+    return '<tr>' + td(esc(eqLabel(o.k))) + tdn(o.n) + tdn(o.l) + tdn(o.s) + td(dist ? esc(fmtN(dist) + ' ' + unitOf(e)) : '—', 'n', dist || null) + rateTd(rate, e) + rateTd(norm, e) + (ex == null ? td('—', 'n') : td(ex > sum(nl, 'exp') * FUEL_TOL / 100 ? chip('+' + fmtN(ex), 'c-bad') : esc((ex > 0 ? '+' : '') + fmtN(ex)), 'n', Math.round(ex * 100) / 100)) + tdn(o.w) + '</tr>'; });
+  const simple = (cap, lbl, arr) => tbl(cap, [[lbl], ['ჩასხმა', 'n'], ['ლიტრი', 'n'], ['თანხა (₾)', 'n'], ['გაფრთხილება', 'n']], arr.map(o => '<tr>' + td(esc(o.k)) + tdn(o.n) + tdn(o.l) + tdn(o.s) + tdn(o.w) + '</tr>'), 'მონაცემი არ არის');
+  const tot = g(() => 'x')[0] || { n: 0, l: 0, s: 0 }, none = 'მითითებული არ არის';
+  return '<p class="fdesc">' + tot.n + ' ჩასხმა · ' + esc(fmtN(tot.l)) + ' ლ · ' + esc(money(tot.s)) + ' · ' + esc(fuelDesc()) + '</p>'
+    + tbl('ტექნიკის მიხედვით', [['ტექნიკა'], ['ჩასხმა', 'n'], ['ლიტრი', 'n'], ['თანხა (₾)', 'n'], ['გავლილი', 'n'], ['საშუალო ხარჯი', 'n'], ['ნორმა', 'n'], ['ნორმასთან სხვაობა (ლ)', 'n'], ['გაფრთხილება', 'n']], eqs, 'ამ პერიოდში ჩასხმა ჩაწერილი არ არის')
+    + '<p class="note">ხარჯი ითვლება ორ სავსე ავზს შორის, ამიტომ ტექნიკას მინიმუმ ორი „სავსე“ ჩასხმა სჭირდება ჩვენებით.</p>'
+    + simple('მძღოლის მიხედვით', 'მძღოლი', g(x => x.driver || none).sort((a, b) => b.l - a.l)) + simple('საწვავის ტიპის მიხედვით', 'საწვავი', g(x => x.fuel || none).sort((a, b) => b.l - a.l))
+    + simple('თვეების მიხედვით', 'თვე', g(x => x.date.slice(0, 7)).sort((a, b) => a.k.localeCompare(b.k)).map(o => Object.assign(o, { k: o.k.slice(5) + '.' + o.k.slice(0, 4) })));
+}
+const fnVal = (e, k) => { const d = S.fn[e.id]; return d && d[k] != null ? d[k] : k === 'fuel' ? (e.fuel || '') : (num(e[k]) || ''); };
+const fnBox = e => { const n = (k, l) => '<label class="field" style="flex:1 1 90px"><span>' + l + '</span><input type="number" inputmode="decimal" min="0" step="any" data-k="' + k + '" value="' + esc(fnVal(e, k)) + '"></label>';
+  return '<div class="rdrow fnrow" data-id="' + esc(e.id) + '"><div><b>' + esc(e.code) + '</b> ' + esc(e.name || '') + '<br><span class="note">' + esc(e.category || '') + '</span></div><div class="row" style="flex:3 1 420px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1 1 110px"><span>საწვავი</span><select data-k="fuel">' + opt('', '—', fnVal(e, 'fuel')) + FUEL_TYPES.map(t => opt(t, t, fnVal(e, 'fuel'))).join('') + '</select></label>' + n('tank', 'ავზი (ლ)') + n('norm', 'ნორმა (' + rateU(e) + ')') + n('normW', 'ზამთრის ნორმა') + '<button class="btn primary" data-act="fnSave" type="button">შენახვა</button></div></div>'; };
+function fuelNorms() {
+  const q = S.f.fuel.q.toLowerCase(), rows = S.eq.filter(e => e.status !== 'retired' && e.status !== 'writeoff' && (!q || [e.code, e.name, e.plate].join(' ').toLowerCase().indexOf(q) >= 0));
+  return '<div><p class="fdesc">ნაჩვენებია ' + rows.length + ' ერთეული · ნორმა არ აქვს ' + rows.filter(e => !num(e.norm)).length + '-ს</p><div class="rdlist">' + (rows.map(fnBox).join('') || '<div class="empty">ტექნიკა არ არის</div>') + '</div></div>';
+}
+async function fnSave(row) {
+  const id = row.dataset.id, g = k => $('[data-k="' + k + '"]', row).value, btn = $('button', row);
+  if (['tank', 'norm', 'normW'].some(k => num(g(k)) < 0)) return toast('რიცხვი უარყოფითი ვერ იქნება.');
+  btn.disabled = true;
+  const r = await run(sb.rpc('fuel_norm_set', { p_eq: id, p_fuel: g('fuel'), p_tank: num(g('tank')), p_norm: num(g('norm')), p_normw: num(g('normW')) }));
+  if (!r.ok) { btn.disabled = false; return; }
+  delete S.fn[id];
+  try { await loadAll(); } catch (e) { toast(errText(e)); }
+  const e = EQ(id); if (row.isConnected && e) row.outerHTML = fnBox(e);
+  toast('შენახულია: ' + (e ? e.code : ''));
+}
+function fuelForm(x) {
+  if (!S.eq.length) return toast('ჯერ დაამატეთ ტექნიკა.');
+  const isNew = !x; x = x || { id: uid(), date: today(), full: true, eq: S.f.fuel.eq || '' }; let ver = isNew ? null : verOf('fuel', x.id);
+  const f = (id, label, v, type, extra) => fld(label, '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '>'), nx = 'inputmode="decimal" min="0" step="any"', dlist = (id, a) => '<datalist id="' + id + '">' + a.map(v => '<option value="' + esc(v) + '">').join('') + '</datalist>';
+  modal(isNew ? 'საწვავის ჩასხმა' : 'ჩასხმის შეცვლა', '<div class="grid">'
+    + fld('ტექნიკა *', '<select id="fu_eq">' + opt('', '— აირჩიეთ —', x.eq) + S.eq.filter(e => e.id === x.eq || (e.status !== 'retired' && e.status !== 'writeoff')).map(e => opt(e.id, eqLabel(e.id), x.eq)).join('') + '</select>') + f('fu_date', 'თარიღი *', x.date, 'date', 'max="' + today() + '"')
+    + f('fu_l', 'ლიტრი *', x.liters, 'number', nx) + f('fu_p', '1 ლიტრის ფასი (₾)', x.price || '', 'number', nx) + f('fu_s', 'თანხა (₾)', x.sum || '', 'number', nx) + '<div>' + f('fu_r', 'ჩვენება ჩასხმისას', x.reading, 'number', nx) + '<p class="note" id="fu_cur"></p></div>' + '</div>'
+    + '<label class="chk"><input type="checkbox" id="fu_full"' + (x.full ? ' checked' : '') + '> ავზი ბოლომდე შეივსო</label>'
+    + '<div class="grid">' + fld('საწვავი', '<select id="fu_t">' + opt('', '—', x.fuel || '') + FUEL_TYPES.map(t => opt(t, t, x.fuel)).join('') + '</select>') + f('fu_d', 'მძღოლი', x.driver, 'text', 'list="fu_dl" maxlength="120"') + dlist('fu_dl', fuelUniq('driver')) + f('fu_st', 'სადგური', x.station, 'text', 'list="fu_sl" maxlength="120"') + dlist('fu_sl', fuelUniq('station'))
+    + fld('გადახდა', '<select id="fu_pay">' + opt('', '—', x.pay || '') + FUEL_PAY.map(t => opt(t, t, x.pay)).join('') + '</select>') + f('fu_n', 'ქვითრის ნომერი', x.receipt, 'text', 'maxlength="60"') + fld(x.photo ? 'ქვითრის ფოტოს შეცვლა' : 'ქვითრის ფოტო', '<input id="fu_img" type="file" accept="image/*">') + '</div>'
+    + fld('შენიშვნა', '<textarea id="fu_no" maxlength="1000">' + esc(x.notes || '') + '</textarea>'),
+    '<button class="btn" data-act="mclose" type="button">გაუქმება</button><button class="btn primary" id="fuSave" type="button">შენახვა</button>');
+  const onEq = init => { const e = EQ(val('fu_eq')), c = e ? curReading(e) : 0; $('#fu_cur').textContent = e ? (c ? 'ბოლო ცნობილი: ' + fmtN(c) + ' ' + unitOf(e) : 'ჩვენება ჯერ არ აქვს (' + unitOf(e) + ')') : ''; if (e && e.fuel && !(init && !isNew)) $('#fu_t').value = e.fuel; };
+  $('#fu_eq').onchange = () => onEq(false); onEq(true);
+  const r2 = (v, k) => v ? String(Math.round(v * k) / k) : '';
+  $('#fu_l').oninput = () => { if (val('fu_p')) $('#fu_s').value = r2(num(val('fu_l')) * num(val('fu_p')), 100); else if (num(val('fu_l')) && val('fu_s')) $('#fu_p').value = r2(num(val('fu_s')) / num(val('fu_l')), 1000); };
+  $('#fu_p').oninput = () => { $('#fu_s').value = r2(num(val('fu_l')) * num(val('fu_p')), 100); };
+  $('#fu_s').oninput = () => { if (num(val('fu_l'))) $('#fu_p').value = r2(num(val('fu_s')) / num(val('fu_l')), 1000); };
+  const save = async () => {
+    if (!val('fu_eq')) return toast('აირჩიეთ ტექნიკა.'); if (!val('fu_date')) return toast('მიუთითეთ თარიღი.'); if (!(num(val('fu_l')) > 0)) return toast('ჩაწერეთ ლიტრების რაოდენობა.');
+    const o = { id: x.id, eq: val('fu_eq'), date: val('fu_date'), liters: num(val('fu_l')), price: num(val('fu_p')), sum: num(val('fu_s')), reading: val('fu_r') === '' ? '' : num(val('fu_r')), full: $('#fu_full').checked, fuel: val('fu_t'), driver: val('fu_d'), station: val('fu_st'), pay: val('fu_pay'), receipt: val('fu_n'), notes: val('fu_no') };
+    if (o.full && !o.reading && !confirm('ჩვენება შევსებული არ არის. ამის გარეშე ხარჯი ვერ დაითვლება. მაინც შევინახო?')) return;
+    const btn = $('#fuSave'), file = $('#fu_img').files[0]; let img = null; btn.disabled = true;
+    if (file) { try { img = await shrinkPhoto(file); } catch (e) { btn.disabled = false; return toast('ფოტო ვერ წაიკითხა. აირჩიეთ სხვა ან შეინახეთ ფოტოს გარეშე.'); } }
+    const call = ok => run(sb.rpc('fuel_save', { p_data: o, p_ver: ver, p_confirm: ok }));
+    let r = await call(false);
+    if (r.ok && r.data.status === 'confirm') { if (!confirm(r.data.warn.join('\n') + '\n\nმაინც შევინახო?')) { btn.disabled = false; return; } r = await call(true); }
+    if (!r.ok) { btn.disabled = false; return; }
+    if (r.data.status === 'conflict') { btn.disabled = false; try { await loadAll(); } catch (e) { return toast(errText(e)); }
+      const cur = () => S.fuel.find(y => y.id === x.id); if (!cur()) { closeModal(); drawRes(); return toast('ეს ჩანაწერი სხვამ წაშალა.'); }
+      return conflictBox(() => fuelForm(cur()), () => { ver = verOf('fuel', x.id); save(); }); }
+    let msg = 'შენახულია';
+    if (img) { const p = await run(sb.rpc('fuel_photo', { p_id: x.id, p_img: img })); if (!p.ok) msg = 'ჩასხმა შენახულია, მაგრამ ფოტო ვერ აიტვირთა.'; }
+    closeModal(); try { await loadAll(); } catch (e) { msg += '. სია ვერ განახლდა: ' + errText(e); } toast(msg); renderTab();
+  };
+  $('#fuSave').onclick = save;
+}
+// ფოტო ტელეფონიდან რამდენიმე მეგაბაიტია; ვამცირებთ ისე, რომ ქვითარი იკითხებოდეს
+function shrinkPhoto(file) {
+  return new Promise((ok, bad) => { const im = new Image(), u = URL.createObjectURL(file);
+    im.onerror = () => { URL.revokeObjectURL(u); bad(new Error('img')); };
+    im.onload = () => { URL.revokeObjectURL(u);
+      for (const [side, q] of [[1200, .6], [1100, .45], [900, .4], [700, .35], [500, .3]]) {
+        const k = Math.min(1, side / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        const d = c.toDataURL('image/jpeg', q); if (d.length <= 110000) return ok(d);
+      }
+      bad(new Error('size')); };
+    im.src = u; });
+}
+async function fuelPhoto(id) {
+  const r = await run(sb.from('records').select('data').eq('rtype', 'fimg').eq('rid', id).maybeSingle()); if (!r.ok) return;
+  if (!r.data || !/^data:image\/jpeg;base64,/.test(r.data.data.img || '')) return toast('ფოტო ვერ მოიძებნა.');
+  const x = S.fuel.find(y => y.id === id);
+  modal('ქვითარი: ' + eqLabel(x.eq) + ', ' + fmtD(x.date), '<img alt="ქვითრის ფოტო" style="max-width:100%;border-radius:8px" src="' + esc(r.data.data.img) + '">', (can('fuel.edit') ? '<button class="btn danger" data-act="fuPhotoDel" data-id="' + esc(id) + '" type="button">ფოტოს წაშლა</button>' : '') + '<button class="btn" data-act="mclose" type="button">დახურვა</button>');
+}
+function fuelEqHtml(id) {
+  const calc = fuelCalc(), e = EQ(id), l = S.fuel.filter(x => x.eq === id).sort((a, b) => -fuelSort(a, b));
+  return tbl('ბოლო ჩასხმები (' + l.length + ')', [['თარიღი'], ['ლიტრი', 'n'], ['თანხა (₾)', 'n'], ['ჩვენება', 'n'], ['საშუალო ხარჯი', 'n'], ['მძღოლი']], l.slice(0, 8).map(x => '<tr>' + td(fmtD(x.date)) + tdn(x.liters) + tdn(x.sum) + td(num(x.reading) ? esc(fmtN(x.reading)) : '—', 'n') + rateTd(calc[x.id].seg && calc[x.id].seg.rate, e) + td(esc(x.driver || '—')) + '</tr>'), 'ჩასხმები არ არის');
+}
+
 /* ---------- თანამშრომლები ---------- */
 function permGrid(mods, cur, prefix) {
   return '<div class="permgrid">' + ALL_MODS.filter(m => mods.indexOf(m) >= 0).map(m => '<fieldset><legend>' + esc(MODS[m].label) + '</legend>' + Object.keys(MODS[m].acts).map(a => '<label class="chk"><input type="checkbox" class="' + prefix + '" value="' + m + '.' + a + '"' + (cur.indexOf(m + '.' + a) >= 0 ? ' checked' : '') + '> ' + esc(MODS[m].acts[a]) + '</label>').join('') + '</fieldset>').join('') + '</div>';
@@ -1347,7 +1517,7 @@ async function buildXlsx(sheets) {
     if (n > 1) { ws.mergeCells(1, 1, 1, n); ws.mergeCells(2, 1, 2, n); }
     ws.getRow(1).height = 22;
     // ჯამების სტრიქონი: SUBTOTAL ითვლის მხოლოდ ფილტრის შემდეგ დარჩენილ სტრიქონებს
-    const sumCols = t.hdr.map((h, c) => c).filter(c => /₾|დღე|ხარჯ/.test(t.hdr[c]) && t.raw.length && t.raw.every(r => typeof r[c] === 'number'));
+    const sumCols = t.hdr.map((h, c) => c).filter(c => /₾|დღე|ხარჯ|^ლიტრი$/.test(t.hdr[c]) && t.hdr[c] !== 'საშუალო ხარჯი' && t.raw.length && t.raw.every(r => typeof r[c] === 'number'));
     if (sumCols.length) {
       const tr = ws.getRow(3); tr.height = 20;
       for (let c = 1; c <= n; c++) { const cl = tr.getCell(c); cl.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF4CC' } }; cl.border = border; }
@@ -1399,15 +1569,15 @@ function exPrint() {
 async function doBackup() {
   let read = [];
   try { await loadAll(); read = await fetchAll('read'); } catch (e) { return toast('ასლი ვერ შეიქმნა: ' + errText(e)); }
-  const data = { app: 'FleetSaaS', version: 2, company: S.company.name, exportedAt: new Date().toISOString(), eq: S.eq, log: S.log, contractors: S.contractors, tpl: S.tpl, read };
+  const data = { app: 'FleetSaaS', version: 2, company: S.company.name, exportedAt: new Date().toISOString(), eq: S.eq, log: S.log, contractors: S.contractors, tpl: S.tpl, read, fuel: S.fuel };
   dl(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), 'fleet-backup-' + today() + '.json');
 }
 async function doRestore(file) {
   let d; try { d = JSON.parse(await file.text()); } catch (e) { return toast('ფაილი ვერ წაიკითხა — არასწორი JSON.'); }
   if (!d || d.app !== 'FleetSaaS') return toast('ეს არ არის FleetSaaS-ის ასლის ფაილი.');
-  confirmModal('ჩაიტვირთება ' + (d.eq || []).length + ' ტექნიკა, ' + (d.log || []).length + ' ჩანაწერი' + ((d.contractors || []).length ? ', ' + d.contractors.length + ' კონტრაქტორი' : '') + '. არსებული ჩანაწერები იგივე ID-ით განახლდება, არაფერი წაიშლება. გავაგრძელოთ?', 'ჩატვირთვა', async () => {
-    const r = await run(sb.rpc('backup_import', { p_data: { eq: d.eq || [], log: d.log || [], contractors: d.contractors || [], tpl: d.tpl || [], read: d.read || [] } }));
-    if (r.ok) { closeModal(); toast('ჩაიტვირთა: ' + r.data.eq + ' ტექნიკა, ' + r.data.log + ' ჩანაწერი' + (r.data.contractors ? ', ' + r.data.contractors + ' კონტრაქტორი' : '')); await loadAll(); renderTab(); } else closeModal();
+  confirmModal('ჩაიტვირთება ' + (d.eq || []).length + ' ტექნიკა, ' + (d.log || []).length + ' ჩანაწერი' + ((d.contractors || []).length ? ', ' + d.contractors.length + ' კონტრაქტორი' : '') + ((d.fuel || []).length ? ', ' + d.fuel.length + ' ჩასხმა' : '') + '. არსებული ჩანაწერები იგივე ID-ით განახლდება, არაფერი წაიშლება. გავაგრძელოთ?', 'ჩატვირთვა', async () => {
+    const r = await run(sb.rpc('backup_import', { p_data: { eq: d.eq || [], log: d.log || [], contractors: d.contractors || [], tpl: d.tpl || [], read: d.read || [], fuel: d.fuel || [] } }));
+    if (r.ok) { closeModal(); toast('ჩაიტვირთა: ' + r.data.eq + ' ტექნიკა, ' + r.data.log + ' ჩანაწერი' + (r.data.contractors ? ', ' + r.data.contractors + ' კონტრაქტორი' : '') + (r.data.fuel ? ', ' + r.data.fuel + ' ჩასხმა' : '')); await loadAll(); renderTab(); } else closeModal();
   });
 }
 
@@ -1423,8 +1593,12 @@ const ACT = {
   restoreFile: () => $('#fileImport').click(),
   exXlsx, exCsv, exPrint,
   regImport, regExport,
+  fuNew: () => fuelForm(), fuEdit: t => fuelForm(S.fuel.find(x => x.id === t.dataset.id)), fuView: t => { S.f.fuel.view = t.dataset.v; renderTab(); }, fuPhoto: t => fuelPhoto(t.dataset.id), fnSave: t => fnSave(t.closest('.fnrow')),
+  fuPhotoDel: t => confirmModal('ქვითრის ფოტო სამუდამოდ წაიშლება. თავად ჩასხმის ჩანაწერი დარჩება.', 'წაშლა', async () => { const r = await run(sb.rpc('fuel_photo', { p_id: t.dataset.id, p_img: null }), 'ფოტო წაიშალა'); closeModal(); if (r.ok) { await loadAll(); drawRes(); } }, true),
+  fuDel: t => { const x = S.fuel.find(y => y.id === t.dataset.id);
+    confirmModal('ჩასხმა წაიშლება: ' + eqLabel(x.eq) + ', ' + fmtD(x.date) + ', ' + fmtN(x.liters) + ' ლ. შეგიძლიათ აღადგინოთ „წაშლილებიდან“.', 'წაშლა', async () => { const r = await run(sb.rpc('rec_delete', { p_rtype: 'fuel', p_rid: x.id }), 'ნაგავში გადავიდა'); closeModal(); if (r.ok) { await loadAll(); renderTab(); } }, true); },
   eqNew: () => eqForm(), eqEdit: t => eqForm(EQ(t.dataset.id)), eqView: t => eqView(t.dataset.id),
-  eqDel: t => { const e = EQ(t.dataset.id); const n = S.log.filter(l => l.eq === e.id).length;
+  eqDel: t => { const e = EQ(t.dataset.id); const n = S.log.filter(l => l.eq === e.id).length + S.fuel.filter(l => l.eq === e.id).length;
     confirmModal('„' + e.code + ' · ' + e.name + '“ წაიშლება' + (n ? ' (' + n + ' ჩანაწერთან ერთად)' : '') + '. შეგიძლიათ აღადგინოთ „წაშლილებიდან“.', 'წაშლა', async () => { const r = await run(sb.rpc('rec_delete', { p_rtype: 'eq', p_rid: e.id }), 'ნაგავში გადავიდა'); closeModal(); if (r.ok) { await loadAll(); renderTabs(); renderTab(); } }, true); },
   logNew: t => logForm(null, { status: t.dataset.st }), logNewFor: t => { closeModal(); logForm(null, { eq: t.dataset.id }); },
   logDone: t => { logForm(S.log.find(l => l.id === t.dataset.id)); $('#lf_st').value = 'done'; if ($('#lf_date').value > today()) $('#lf_date').value = today(); },
@@ -1477,6 +1651,9 @@ function onFilter(e) {
   const el = e.target.closest('[data-f]'); if (!el) return;
   const p = el.dataset.f.split('.'); S.f[p[0]][p[1]] = el.value; drawRes();
 }
+const fnDraft = e => { if (e.target.matches('.fnrow [data-k]')) { const id = e.target.closest('.fnrow').dataset.id; (S.fn[id] = S.fn[id] || {})[e.target.dataset.k] = e.target.value; } };
+document.addEventListener('input', fnDraft); document.addEventListener('change', fnDraft);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.fnrow input')) { e.preventDefault(); fnSave(e.target.closest('.fnrow')); } });
 document.addEventListener('input', e => { if (e.target.matches('.rdrow .rd-v')) S.rd[e.target.closest('.rdrow').dataset.id] = e.target.value; });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.rdrow .rd-v')) { e.preventDefault(); rdSave(e.target.closest('.rdrow')); } });
 document.addEventListener('input', e => { if (e.target.matches('input[data-f]') && e.target.type !== 'date') onFilter(e); });
